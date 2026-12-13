@@ -1,4 +1,4 @@
-# cache-weather-and-pause-resume
+# pulse-and-pause
 
 [![Release](https://img.shields.io/github/v/release/DarthSonic/cache-weather-and-pause-resume)](https://github.com/DarthSonic/cache-weather-and-pause-resume/releases/latest)
 [![CI](https://github.com/DarthSonic/cache-weather-and-pause-resume/actions/workflows/ci.yml/badge.svg)](https://github.com/DarthSonic/cache-weather-and-pause-resume/actions/workflows/ci.yml)
@@ -7,7 +7,9 @@
 
 *English: [README.md](README.md)*
 
-![cache-weather-and-pause-resume: die Leiste über dem Eingabefeld von Claude Code — Cache-Countdown und Balken, Keep-warm, Kontext-Wetter, Compact, Pause / Weiter über alle Sitzungen, Shutdown, Standby oder Ruhezustand, Aufgaben-Fortschritt. In der Desktop-App die Aufgaben-Zeilen unter dem Balken: 2 von 5 Aufgaben erledigt, Writing tests seit 4 Minuten, und eine Testsuite nach ihrer Schätzung zu etwa 63 % durch; darunter die Leiste im Terminal](docs/social-preview.png)
+*Bis 0.12.7 hieß der Mod `cache-weather-and-pause-resume`.*
+
+![pulse-and-pause: die Leiste über dem Eingabefeld von Claude Code — Cache-Countdown und Balken, Keep-warm, Kontext-Wetter, Compact, Pause / Weiter über alle Sitzungen, Shutdown, Standby oder Ruhezustand, Aufgaben-Fortschritt. In der Desktop-App die Aufgaben-Zeilen unter dem Balken: 2 von 5 Aufgaben erledigt, Writing tests seit 4 Minuten, und eine Testsuite nach ihrer Schätzung zu etwa 63 % durch; darunter die Leiste im Terminal](docs/social-preview.png)
 
 > [!TIP]
 > **Kostenlos und Open Source.** Spart dir die Leiste Zeit oder Cache, kannst du ihre Weiterentwicklung unterstützen:
@@ -173,7 +175,7 @@ Wie der Mod den Zustand verfolgt:
 - **Klick, während Claude ruht:** die Bitte geht als Prompt mit deinen Worten.
 - **Pausiert** ist die Sitzung, sobald Claude anhält und der Stop-Hook keine Hintergrund-Arbeit mehr meldet, oder
   wenn Claude es über `pause_state` meldet. Laufen noch Tasks, zählt die Leiste sie.
-- Eine Pause wird je Sitzung in `~/.claude/cache-weather-and-pause-resume/state.json` gemerkt: eine pausierte Sitzung, die wieder
+- Eine Pause wird je Sitzung in `~/.claude/pulse-and-pause/state.json` gemerkt: eine pausierte Sitzung, die wieder
   geöffnet wird (Neustart der App, fortgesetzte Sitzung), zeigt wieder **Weiter**. `/clear` hebt die Pause auf.
 
 ## Der Shutdown-Knopf
@@ -281,7 +283,7 @@ Sitzung zuerst: ihr Zustand (arbeitet seit 12 min, pausiert seit 3 min, untätig
 `Ctx 42 % / 97 %`, die Restzeit des Caches, Keep-warm, das Modell und die Läufe im Hintergrund; darüber die
 Nutzungsfenster eines Abos. Sie zeigt nur an; Pause und Shutdown über Sitzungen laufen über die Leiste, wie unten.
 
-![Die Sitzungsübersicht in der Desktop-App, englisch: oben die Nutzungsfenster (5-h-Limit 10 %, 7-Tage-Limit 15 %, jeweils mit dem Zeitpunkt, zu dem es neu beginnt); darunter drei Sitzungen, diese seit 9 Minuten pausiert und zwei untätig, jede mit Kontext gegen ihre Schwelle, Restzeit des Caches, Keep-warm und Modell; eine mit einem Lauf im Hintergrund](docs/sessions-pane.png)
+![Die Sitzungsübersicht in der Desktop-App, englisch: oben die Nutzungsfenster (5-h-Limit 11 %, 7-Tage-Limit 24 %, jeweils mit dem Zeitpunkt, zu dem es neu beginnt); darunter vier Sitzungen: diese und eine weitere untätig, eine wartet auf eine Freigabe oder Antwort und hat Läufe im Hintergrund, eine ist seit 104 Stunden pausiert; jede mit Kontext gegen ihre Schwelle, ihrem Cache (Restzeit oder abgelaufen) und Keep-warm, die drei nicht pausierten auch mit Modell](docs/sessions-pane.png)
 
 - **Pause** bleibt bei der eigenen Sitzung, solange du nichts anderes sagst. Arbeiten andere Sitzungen gerade, nennt
   die Pause-Bitte sie, und Claude fragt einmal, in derselben Rückfrage wie zu seinen langen Tasks: nur diese Sitzung
@@ -377,14 +379,14 @@ Im Eingabefeld einer Claude-Code-Sitzung im Terminal:
 
 ```
 /plugin marketplace add DarthSonic/claude-plugins
-/plugin install cache-weather-and-pause-resume@darthsonic
+/plugin install pulse-and-pause@darthsonic
 ```
 
 Einen Bereich wählen (Benutzer: alle Projekte). Dasselbe aus einer Shell:
 
 ```
 claude plugin marketplace add DarthSonic/claude-plugins
-claude plugin install cache-weather-and-pause-resume@darthsonic --scope user
+claude plugin install pulse-and-pause@darthsonic --scope user
 ```
 
 Ein Mod, der im Terminal für den Benutzer-Bereich installiert wurde, lädt auch im Code-Tab der Claude-Desktop-App.
@@ -395,7 +397,7 @@ Zustandsdatei (`~/.claude/cache-wetter/`) wird nicht übernommen und kann weg.
 
 **Nach einem Update eine neue Sitzung öffnen.** Die Desktop-App reicht den Mod beim Start der Sitzung herein;
 `/reload-plugins` tauscht ihn dort nicht aus. Welche Fassung eine Sitzung ausführt, steht bei jedem Laden als
-`codeVersion` in `~/.claude/cache-weather-and-pause-resume/state.json`.
+`codeVersion` in `~/.claude/pulse-and-pause/state.json`.
 
 ## Einstellungen
 
@@ -409,11 +411,11 @@ Zustandsdatei (`~/.claude/cache-wetter/`) wird nicht übernommen und kann weg.
 | `taskProgress` | `on` | Die Aufgaben-Zeilen: Claudes Aufgabenliste oder Plan und die laufenden Läufe; `off` zeigt keine und liest keine Aufgabenliste und keinen Plan; die Hintergrund-Läufe, die der Stop-Hook meldet, liest der Mod weiter, für die Pause und die anderen Sitzungen. |
 | `shutdownMode` | `shutdown` | Was der Shutdown-Knopf tut: `shutdown`, `sleep` (Standby) oder `hibernate` (Ruhezustand); der Knopf heißt danach. |
 
-Setzen mit `/plugin configure cache-weather-and-pause-resume@darthsonic` oder in `~/.claude/settings.json`:
+Setzen mit `/plugin configure pulse-and-pause@darthsonic` oder in `~/.claude/settings.json`:
 
 ```json
 "pluginConfigs": {
-  "cache-weather-and-pause-resume@darthsonic": { "options": { "language": "de", "askAboveMinutes": 10 } }
+  "pulse-and-pause@darthsonic": { "options": { "language": "de", "askAboveMinutes": 10 } }
 }
 ```
 
@@ -421,7 +423,7 @@ Setzen mit `/plugin configure cache-weather-and-pause-resume@darthsonic` oder in
 
 Der Platz über dem Eingabefeld ist ein Platz mit einer Kette von Mods. Ein Mod, der nur seine eigene Leiste
 zurückgibt, verdeckt alles unter ihm in der Kette, und welcher Mod oben steht, entscheidet die Lade-Reihenfolge, nicht
-der Mod. cache-weather-and-pause-resume ruft den Rest der Kette und setzt dessen Leiste unter die eigene Zeile, mit einem Abstand, der
+der Mod. pulse-and-pause ruft den Rest der Kette und setzt dessen Leiste unter die eigene Zeile, mit einem Abstand, der
 nur zwischen den beiden entsteht. Ein anderer Mod, der es genauso macht (etwa
 [savvy-progress](https://github.com/JohnnyVizz/claude-kit) seit 1.2.1), erscheint in jeder Reihenfolge mit ihm
 zusammen.
@@ -446,7 +448,7 @@ Ein unabhängiger Katalog, [awesome-claude-code-mods](https://mods.aidojo.si/mod
 [![reach](https://raw.githubusercontent.com/karanb192/awesome-claude-code-mods/main/badges/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume-reach.svg)](https://mods.aidojo.si/mods/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume/)
 [![validates](https://raw.githubusercontent.com/karanb192/awesome-claude-code-mods/main/badges/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume-validates.svg)](https://mods.aidojo.si/mods/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume/)
 
-cache-weather-and-pause-resume stellt selbst keine Netzwerk-Anfragen, außer den Auffrischungen von Keep-warm, und startet
+pulse-and-pause stellt selbst keine Netzwerk-Anfragen, außer den Auffrischungen von Keep-warm, und startet
 Programme nur für den Shutdown-Knopf (unten). Was er Claude übergibt, kommt wie alles, was du schickst, in die
 Unterhaltung:
 
@@ -480,7 +482,7 @@ ihre Ordner (der Hinweis zu einem Plan den der planenden Sitzung) und ihre Hinte
 sie nennen ([Andere Sitzungen](#andere-sitzungen)). Die Anfrage von Keep-warm trägt
 die Unterhaltung, die die Sitzung mit jeder Anfrage ohnehin schickt, an dieselbe API.
 
-**Dateien.** Der Mod schreibt zwei Dateien, `~/.claude/cache-weather-and-pause-resume/state.json` und, für eine Pause
+**Dateien.** Der Mod schreibt zwei Dateien, `~/.claude/pulse-and-pause/state.json` und, für eine Pause
 oder einen Shutdown über Sitzungen, `request.json` daneben (unten), und keine andere: keine Einstellungen, Anweisungen,
 Hooks oder Build-Dateien. Außerdem gibt er Claude Code die Fassung, die er ausführt, zum Aufbewahren
 (`$.store.set`) und ab 0.13.0 die Zahl der Compacts mit Zeit und Token-Zahlen des letzten, die Claude Code im
@@ -504,7 +506,7 @@ Shutdown eine Minute), startet er den einen Befehl für dein System und die Opti
 
 | System | `shutdown` | `sleep` | `hibernate` |
 | --- | --- | --- | --- |
-| Windows | `shutdown /s /f /t 10 /d p:0:0 /c "cache-weather-and-pause-resume: the session is paused, shut down from the band"` | `powershell -NoProfile -NonInteractive -Command "Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)"` | `shutdown /h` |
+| Windows | `shutdown /s /f /t 10 /d p:0:0 /c "pulse-and-pause: the session is paused, shut down from the band"` | `powershell -NoProfile -NonInteractive -Command "Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)"` | `shutdown /h` |
 | Linux | `systemctl poweroff`, sonst `sudo -n shutdown -h now` | `systemctl suspend` | `systemctl hibernate` |
 | macOS | `sudo -n shutdown -h now` | `pmset sleepnow` | (keiner) |
 
@@ -582,7 +584,7 @@ und meldet keine Hosts an; die Auffrischungen von Keep-warm gehen über den eige
 
 ## Zustandsdatei
 
-`~/.claude/cache-weather-and-pause-resume/state.json` hält die pausierten Sitzungen und die Sitzungen, in denen du Keep-warm an-
+`~/.claude/pulse-and-pause/state.json` hält die pausierten Sitzungen und die Sitzungen, in denen du Keep-warm an-
 oder abgeschaltet hast (je Sitzungs-ID), die zuletzt gesehene Cache-Laufzeit und die zuletzt geladene Fassung. Sie
 behält von beidem höchstens die 20 jüngsten, und zehn Sekunden nach einem Sitzungsstart fällt heraus, was sie von
 gelöschten Sitzungen hält (kein Transkript mehr unter `~/.claude/projects/`); im Zweifel bleibt alles stehen. Sie hält
@@ -613,7 +615,7 @@ die meisten Schritte selbst, es warten also weniger.
 
 Claude Code mit Mods (Plugins mit Funktions-Hooks), Early Access, geprüft mit **2.1.317** (Desktop-App) und **2.1.346** (CLI). Die
 Mod-Schnittstelle ändert sich zwischen Releases; die CI prüft und testet gegen eine festgeschriebene Version
-(**2.1.332**).
+(**2.1.346**).
 
 Wo eine Organisation Claude Code verwaltet, laufen die Hooks auf `classic.SessionStart`, `classic.Stop`,
 `classic.Notification`, `classic.PostModelSwitch`, `classic.UserPromptSubmit`, `classic.PermissionRequest` und `session.compact` nur für Plugins, die die Organisation in den
@@ -639,7 +641,7 @@ claude plugin test .
 
 Die Tests (`tests/`) laufen im Test-Kit von Claude Code auf den Oberflächen Terminal und Desktop und legen die Sprache
 fest oder nehmen beide an, damit sie nicht von der Locale des Rechners abhängen. Eine Änderung erreicht die eigenen Sitzungen nach einer
-höheren Version in `.claude-plugin/plugin.json`, `claude plugin update cache-weather-and-pause-resume@darthsonic` und einer neuen
+höheren Version in `.claude-plugin/plugin.json`, `claude plugin update pulse-and-pause@darthsonic` und einer neuen
 Sitzung.
 
 Wie du eine Änderung aus einem Klon ausprobierst und einen Pull Request öffnest: [CONTRIBUTING.md](CONTRIBUTING.md)
@@ -657,7 +659,7 @@ Spart dir die Leiste Zeit oder Cache, kannst du ihre Weiterentwicklung über
 
 ## Danksagung
 
-cache-weather-and-pause-resume basiert auf einer Idee von Julian Ivanov ([KI-Automatisierungs-Community](https://ki-automatisierungs-community.de/)).
+pulse-and-pause basiert auf einer Idee von Julian Ivanov ([KI-Automatisierungs-Community](https://ki-automatisierungs-community.de/)).
 Einige Regeln von Keep-warm folgen [cachebeat](https://github.com/ARahim3/cachebeat) von ARahim3, das den Cache mit
 einem Stop-Hook warm hält, der Claude weckt.
 

@@ -30,12 +30,12 @@ const PAUSED_MACHINE_NOTE = pausedMachineNote('de')
 const PAUSING_NOTE = pausingNote('de')
 
 const BAND = {
-  plugin: 'cache-weather-and-pause-resume',
+  plugin: 'pulse-and-pause',
   component: 'AbovePrompt',
   props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 160, scroll: { offset: 0, bodyRows: 10 }, view: {} },
 } as const
 
-const OWN = { kind: 'plugin', name: 'cache-weather-and-pause-resume', asUser: true }
+const OWN = { kind: 'plugin', name: 'pulse-and-pause', asUser: true }
 
 // What stands for the engine beneath the plugin: prompts are recorded and enter as given.
 function engine(on: On): PromptSubmitInput[] {
@@ -52,7 +52,7 @@ function engine(on: On): PromptSubmitInput[] {
 
 // The shutdown button asks when first (0.11.0); Claude answers „as soon as possible“ through the tool, whose answer
 // holds what the button used to hand over. The answer joins the recorded prompts, where the checks look for it.
-const SCHEDULE = 'mcp__cache-weather-and-pause-resume__schedule_shutdown'
+const SCHEDULE = 'mcp__pulse-and-pause__schedule_shutdown'
 async function shutdownSoon(
   $: Engine,
   ui: { press(query: { key: string }): Promise<unknown> },
@@ -77,7 +77,7 @@ const stop = (status?: string, session_id = 'sess-1') => ({
 // spelled as on Windows; where that is no absolute path (Linux, macOS) the engine puts the working directory in front,
 // so the hooks look a path up from the home on, with forward slashes (the mod's own spelling under the home).
 const HOME = 'C:\\Users\\test'
-const STATE = 'C:/Users/test/.claude/cache-weather-and-pause-resume/state.json'
+const STATE = 'C:/Users/test/.claude/pulse-and-pause/state.json'
 const fromHome = (path: string): string => {
   const at = path.indexOf(HOME)
   return (at >= 0 ? path.slice(at) : path).replaceAll('\\', '/')
@@ -187,7 +187,7 @@ describe('the pause words', () => {
     expect(isPersonOrigin({ kind: 'sdk' })).toBe(true)
     expect(isPersonOrigin({ kind: 'task-notification' })).toBe(false)
     expect(isPersonOrigin({ kind: 'scheduled-trigger' })).toBe(false)
-    expect(isPersonOrigin({ kind: 'plugin', name: 'cache-weather-and-pause-resume' })).toBe(true)
+    expect(isPersonOrigin({ kind: 'plugin', name: 'pulse-and-pause' })).toBe(true)
     expect(isPersonOrigin({ kind: 'plugin', name: 'other' })).toBe(false)
   })
 })
@@ -294,7 +294,7 @@ describe('the pause button', () => {
     // The mod's own tools and questions to the person go their own ways; a subagent's approval waits too (0.11.0), so
     // its prompt keeps no turn from ending.
     expect((await prompt('AskUserQuestion')).decision).toBeUndefined()
-    expect((await prompt('mcp__cache-weather-and-pause-resume__pause_state')).decision).toBeUndefined()
+    expect((await prompt('mcp__pulse-and-pause__pause_state')).decision).toBeUndefined()
     expect((await prompt('Bash', { agent_id: 'a1' })).decision?.behavior).toBe('deny')
     // Paused: the hint goes with the turn, and approvals still wait.
     await $.classic.Stop(stop())
@@ -1088,7 +1088,7 @@ describe('the shutdown button', () => {
 
   // A shutdown at a time (0.11.0): the button asks when, a plan in the state file holds questions and approvals,
   // reminds a session at work half an hour before, fires at its time (never earlier) and counts down a minute.
-  const REQUEST = 'C:/Users/test/.claude/cache-weather-and-pause-resume/request.json'
+  const REQUEST = 'C:/Users/test/.claude/pulse-and-pause/request.json'
   const SLOW_DE = { ...DE, timeoutMs: 30_000 }
   const local = (day: number, hours: number, minutes: number) => new Date(2026, 10, day, hours, minutes, 0, 0).getTime()
   const permissionPrompt = ($: Engine) =>
@@ -1581,8 +1581,8 @@ describe('the pause across a restart', () => {
 // session writes for all of them. The other sessions stand in the state file as their signs of life.
 describe('pause and shutdown across sessions', () => {
   const T0 = 20_000_000
-  const REQUEST = 'C:/Users/test/.claude/cache-weather-and-pause-resume/request.json'
-  const SESSIONS_TOOL = 'mcp__cache-weather-and-pause-resume__pause_sessions'
+  const REQUEST = 'C:/Users/test/.claude/pulse-and-pause/request.json'
+  const SESSIONS_TOOL = 'mcp__pulse-and-pause__pause_sessions'
   const WHOAMI = 'C:\\Windows\\System32\\whoami.exe'
   const live = (over: Record<string, unknown> = {}) => ({
     seenAt: T0,
@@ -1616,7 +1616,7 @@ describe('pause and shutdown across sessions', () => {
 
   // The sessions overview (0.10.0): a button of the band opens a pane with every session that runs the mod.
   const PANE = {
-    plugin: 'cache-weather-and-pause-resume',
+    plugin: 'pulse-and-pause',
     component: 'Pane',
     requestId: 'sessions',
     props: { title: 'Sitzungen', isFocused: false, bodyColumns: 100, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },
@@ -1751,7 +1751,7 @@ describe('pause and shutdown across sessions', () => {
     expect(await ui.find({ key: 'resume' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^Shutdown in \d+ s · aus repo-b$/ })).toBeDefined()
     // On the person's word Claude does the same (0.11.0).
-    const SCHEDULE_TOOL = 'mcp__cache-weather-and-pause-resume__schedule_shutdown'
+    const SCHEDULE_TOOL = 'mcp__pulse-and-pause__schedule_shutdown'
     const cancelAnswer = JSON.stringify(await $.tool.call({ tool: SCHEDULE_TOOL, when: 'cancel' } as never))
     expect(cancelAnswer).toContain('Cancelled: the shutdown under way is off')
     // What Claude passes on (0.13.0): the sessions the shutdown paused carry on, not "the sessions stay paused".

@@ -167,7 +167,7 @@ export type RunsDecision = 'end' | 'wait'
 
 declare module 'claude-code' {
   interface PluginState {
-    'cache-weather-and-pause-resume': {
+    'pulse-and-pause': {
       lastResponseAt: number | null
       ttl: Ttl | null
       hitRate: number | null

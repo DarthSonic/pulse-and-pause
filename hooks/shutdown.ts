@@ -101,7 +101,7 @@ export function isPowerCommand(command: string): boolean {
 }
 
 // What the Windows shutdown log records as the reason.
-const SHUTDOWN_COMMENT = 'cache-weather-and-pause-resume: the session is paused, shut down from the band'
+const SHUTDOWN_COMMENT = 'pulse-and-pause: the session is paused, shut down from the band'
 
 // Every program runs by its full path in the system's own folders, never looked up by name: Windows would look in the
 // session's folder first, so a repository could plant a `whoami.exe` or `shutdown.exe` there and have it run at a

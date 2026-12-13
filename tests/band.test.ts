@@ -205,7 +205,7 @@ describe('the usage windows', () => {
 })
 
 const BAND = {
-  plugin: 'cache-weather-and-pause-resume',
+  plugin: 'pulse-and-pause',
   component: 'AbovePrompt',
   props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 160, scroll: { offset: 0, bodyRows: 10 }, view: {} },
 } as const

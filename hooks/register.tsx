@@ -150,91 +150,91 @@ import {
 // Written at every load: which code a session runs, read off the state file on disk.
 const CODE_VERSION = '0.13.0'
 
-const lastResponseAt = atom({ plugin: 'cache-weather-and-pause-resume', key: 'lastResponseAt' } as const, null)
-const ttl = atom({ plugin: 'cache-weather-and-pause-resume', key: 'ttl' } as const, null)
-const lastHitRate = atom({ plugin: 'cache-weather-and-pause-resume', key: 'hitRate' } as const, null)
-const context = atom({ plugin: 'cache-weather-and-pause-resume', key: 'context' } as const, null)
-const threshold = atom({ plugin: 'cache-weather-and-pause-resume', key: 'threshold' } as const, null)
+const lastResponseAt = atom({ plugin: 'pulse-and-pause', key: 'lastResponseAt' } as const, null)
+const ttl = atom({ plugin: 'pulse-and-pause', key: 'ttl' } as const, null)
+const lastHitRate = atom({ plugin: 'pulse-and-pause', key: 'hitRate' } as const, null)
+const context = atom({ plugin: 'pulse-and-pause', key: 'context' } as const, null)
+const threshold = atom({ plugin: 'pulse-and-pause', key: 'threshold' } as const, null)
 // The window the session compacts at (0.12.6), from its context breakdown; null until one was read.
-const compactWindow = atom({ plugin: 'cache-weather-and-pause-resume', key: 'compactWindow' } as const, null)
-const now = atom({ plugin: 'cache-weather-and-pause-resume', key: 'now' } as const, 0)
-const transcriptPath = atom({ plugin: 'cache-weather-and-pause-resume', key: 'transcriptPath' } as const, null)
+const compactWindow = atom({ plugin: 'pulse-and-pause', key: 'compactWindow' } as const, null)
+const now = atom({ plugin: 'pulse-and-pause', key: 'now' } as const, 0)
+const transcriptPath = atom({ plugin: 'pulse-and-pause', key: 'transcriptPath' } as const, null)
 // The Compact button's state (0.12.7): a press does something only in 'idle'.
-const compactPhase = atom({ plugin: 'cache-weather-and-pause-resume', key: 'compactPhase' } as const, 'idle' as CompactPhase)
+const compactPhase = atom({ plugin: 'pulse-and-pause', key: 'compactPhase' } as const, 'idle' as CompactPhase)
 // The main conversation's compactions (0.13.0): how many, and the last, for a status row. Kept with the transcript, so
 // a resume, a fork or a rewind brings back the conversation's own; /clear and another conversation start over.
 const compactions = atom(
-  { plugin: 'cache-weather-and-pause-resume', key: 'compactions' } as const,
+  { plugin: 'pulse-and-pause', key: 'compactions' } as const,
   { count: 0, last: null } as { count: number; last: CompactionSeen | null },
 )
-const pausePhase = atom({ plugin: 'cache-weather-and-pause-resume', key: 'pausePhase' } as const, 'running')
-const pauseRequestedAt = atom({ plugin: 'cache-weather-and-pause-resume', key: 'pauseRequestedAt' } as const, null)
-const pausedAt = atom({ plugin: 'cache-weather-and-pause-resume', key: 'pausedAt' } as const, null)
-const pauseDelivered = atom({ plugin: 'cache-weather-and-pause-resume', key: 'pauseDelivered' } as const, true)
-const pauseTasksLeft = atom({ plugin: 'cache-weather-and-pause-resume', key: 'pauseTasksLeft' } as const, null)
-const turnRunning = atom({ plugin: 'cache-weather-and-pause-resume', key: 'turnRunning' } as const, false)
-const taskList = atom({ plugin: 'cache-weather-and-pause-resume', key: 'taskList' } as const, [] as TaskEntry[])
-const tasksDoneAt = atom({ plugin: 'cache-weather-and-pause-resume', key: 'tasksDoneAt' } as const, null)
-const runsSeenAt = atom({ plugin: 'cache-weather-and-pause-resume', key: 'runsSeenAt' } as const, {} as Record<string, number>)
-const estimateRuleAsked = atom({ plugin: 'cache-weather-and-pause-resume', key: 'estimateRuleAsked' } as const, false)
-const agentRuns = atom({ plugin: 'cache-weather-and-pause-resume', key: 'agentRuns' } as const, [] as string[])
+const pausePhase = atom({ plugin: 'pulse-and-pause', key: 'pausePhase' } as const, 'running')
+const pauseRequestedAt = atom({ plugin: 'pulse-and-pause', key: 'pauseRequestedAt' } as const, null)
+const pausedAt = atom({ plugin: 'pulse-and-pause', key: 'pausedAt' } as const, null)
+const pauseDelivered = atom({ plugin: 'pulse-and-pause', key: 'pauseDelivered' } as const, true)
+const pauseTasksLeft = atom({ plugin: 'pulse-and-pause', key: 'pauseTasksLeft' } as const, null)
+const turnRunning = atom({ plugin: 'pulse-and-pause', key: 'turnRunning' } as const, false)
+const taskList = atom({ plugin: 'pulse-and-pause', key: 'taskList' } as const, [] as TaskEntry[])
+const tasksDoneAt = atom({ plugin: 'pulse-and-pause', key: 'tasksDoneAt' } as const, null)
+const runsSeenAt = atom({ plugin: 'pulse-and-pause', key: 'runsSeenAt' } as const, {} as Record<string, number>)
+const estimateRuleAsked = atom({ plugin: 'pulse-and-pause', key: 'estimateRuleAsked' } as const, false)
+const agentRuns = atom({ plugin: 'pulse-and-pause', key: 'agentRuns' } as const, [] as string[])
 const foregroundRuns = atom(
-  { plugin: 'cache-weather-and-pause-resume', key: 'foregroundRuns' } as const,
+  { plugin: 'pulse-and-pause', key: 'foregroundRuns' } as const,
   [] as { id: string; words: string; startedAt: number }[],
 )
-const agentRows = atom({ plugin: 'cache-weather-and-pause-resume', key: 'agentRows' } as const, [] as AgentRow[])
+const agentRows = atom({ plugin: 'pulse-and-pause', key: 'agentRows' } as const, [] as AgentRow[])
 // A foreground command shows in the run row once it has run this long: shorter ones would only flicker.
 const FOREGROUND_SHOWN_AFTER_MS = 10_000
 const runsEnded = atom(
-  { plugin: 'cache-weather-and-pause-resume', key: 'runsEnded' } as const,
+  { plugin: 'pulse-and-pause', key: 'runsEnded' } as const,
   {} as Record<string, { at: number; isDone: boolean; seenAt: number | null }>,
 )
-const sessionId = atom({ plugin: 'cache-weather-and-pause-resume', key: 'sessionId' } as const, null)
-const language = atom({ plugin: 'cache-weather-and-pause-resume', key: 'language' } as const, null)
-const keepWarm = atom({ plugin: 'cache-weather-and-pause-resume', key: 'keepWarm' } as const, false)
-const cacheUsedAt = atom({ plugin: 'cache-weather-and-pause-resume', key: 'cacheUsedAt' } as const, null)
-const activeAt = atom({ plugin: 'cache-weather-and-pause-resume', key: 'activeAt' } as const, null)
-const keepWarmNote = atom({ plugin: 'cache-weather-and-pause-resume', key: 'keepWarmNote' } as const, null)
-const usageWindows = atom({ plugin: 'cache-weather-and-pause-resume', key: 'usageWindows' } as const, [])
-const keepWarmSpent = atom({ plugin: 'cache-weather-and-pause-resume', key: 'keepWarmSpent' } as const, 0)
-const cacheGoneAt = atom({ plugin: 'cache-weather-and-pause-resume', key: 'cacheGoneAt' } as const, null)
-const mainModel = atom({ plugin: 'cache-weather-and-pause-resume', key: 'mainModel' } as const, null)
-const turnGrowths = atom({ plugin: 'cache-weather-and-pause-resume', key: 'turnGrowths' } as const, [])
-const lastTurnContext = atom({ plugin: 'cache-weather-and-pause-resume', key: 'lastTurnContext' } as const, null)
-const sessionsView = atom({ plugin: 'cache-weather-and-pause-resume', key: 'sessionsView' } as const, [])
+const sessionId = atom({ plugin: 'pulse-and-pause', key: 'sessionId' } as const, null)
+const language = atom({ plugin: 'pulse-and-pause', key: 'language' } as const, null)
+const keepWarm = atom({ plugin: 'pulse-and-pause', key: 'keepWarm' } as const, false)
+const cacheUsedAt = atom({ plugin: 'pulse-and-pause', key: 'cacheUsedAt' } as const, null)
+const activeAt = atom({ plugin: 'pulse-and-pause', key: 'activeAt' } as const, null)
+const keepWarmNote = atom({ plugin: 'pulse-and-pause', key: 'keepWarmNote' } as const, null)
+const usageWindows = atom({ plugin: 'pulse-and-pause', key: 'usageWindows' } as const, [])
+const keepWarmSpent = atom({ plugin: 'pulse-and-pause', key: 'keepWarmSpent' } as const, 0)
+const cacheGoneAt = atom({ plugin: 'pulse-and-pause', key: 'cacheGoneAt' } as const, null)
+const mainModel = atom({ plugin: 'pulse-and-pause', key: 'mainModel' } as const, null)
+const turnGrowths = atom({ plugin: 'pulse-and-pause', key: 'turnGrowths' } as const, [])
+const lastTurnContext = atom({ plugin: 'pulse-and-pause', key: 'lastTurnContext' } as const, null)
+const sessionsView = atom({ plugin: 'pulse-and-pause', key: 'sessionsView' } as const, [])
 
 // The pane of the sessions overview (0.10.0).
 const SESSIONS_PANE = 'sessions'
-const keepWarmRefreshes = atom({ plugin: 'cache-weather-and-pause-resume', key: 'keepWarmRefreshes' } as const, 0)
-const isAwaitingPerson = atom({ plugin: 'cache-weather-and-pause-resume', key: 'isAwaitingPerson' } as const, false)
-const isAwaitingApproval = atom({ plugin: 'cache-weather-and-pause-resume', key: 'isAwaitingApproval' } as const, false)
-const shutdownPlan = atom({ plugin: 'cache-weather-and-pause-resume', key: 'shutdownPlan' } as const, null)
-const planNotedId = atom({ plugin: 'cache-weather-and-pause-resume', key: 'planNotedId' } as const, null)
-const planRemindedId = atom({ plugin: 'cache-weather-and-pause-resume', key: 'planRemindedId' } as const, null)
-const planTold = atom({ plugin: 'cache-weather-and-pause-resume', key: 'planTold' } as const, null)
-const planCancelPending = atom({ plugin: 'cache-weather-and-pause-resume', key: 'planCancelPending' } as const, null)
-const shutdownCancelAsked = atom({ plugin: 'cache-weather-and-pause-resume', key: 'shutdownCancelAsked' } as const, null)
-const sessionTitle = atom({ plugin: 'cache-weather-and-pause-resume', key: 'sessionTitle' } as const, null)
-const shutdownReadiness = atom({ plugin: 'cache-weather-and-pause-resume', key: 'shutdownReadiness' } as const, null)
-const isCheckingShutdown = atom({ plugin: 'cache-weather-and-pause-resume', key: 'isCheckingShutdown' } as const, false)
-const shutdownPhase = atom({ plugin: 'cache-weather-and-pause-resume', key: 'shutdownPhase' } as const, 'idle')
-const shutdownAt = atom({ plugin: 'cache-weather-and-pause-resume', key: 'shutdownAt' } as const, null)
-const workingSince = atom({ plugin: 'cache-weather-and-pause-resume', key: 'workingSince' } as const, null)
-const backgroundRuns = atom({ plugin: 'cache-weather-and-pause-resume', key: 'backgroundRuns' } as const, [])
-const questionsClosed = atom({ plugin: 'cache-weather-and-pause-resume', key: 'questionsClosed' } as const, false)
-const sessionRequest = atom({ plugin: 'cache-weather-and-pause-resume', key: 'sessionRequest' } as const, null)
-const requestRole = atom({ plugin: 'cache-weather-and-pause-resume', key: 'requestRole' } as const, null)
-const listedSessions = atom({ plugin: 'cache-weather-and-pause-resume', key: 'listedSessions' } as const, [])
-const pausedByRequest = atom({ plugin: 'cache-weather-and-pause-resume', key: 'pausedByRequest' } as const, null)
-const isIdlePause = atom({ plugin: 'cache-weather-and-pause-resume', key: 'isIdlePause' } as const, false)
-const waitingSessions = atom({ plugin: 'cache-weather-and-pause-resume', key: 'waitingSessions' } as const, [])
-const sessionsWithoutMod = atom({ plugin: 'cache-weather-and-pause-resume', key: 'sessionsWithoutMod' } as const, 0)
+const keepWarmRefreshes = atom({ plugin: 'pulse-and-pause', key: 'keepWarmRefreshes' } as const, 0)
+const isAwaitingPerson = atom({ plugin: 'pulse-and-pause', key: 'isAwaitingPerson' } as const, false)
+const isAwaitingApproval = atom({ plugin: 'pulse-and-pause', key: 'isAwaitingApproval' } as const, false)
+const shutdownPlan = atom({ plugin: 'pulse-and-pause', key: 'shutdownPlan' } as const, null)
+const planNotedId = atom({ plugin: 'pulse-and-pause', key: 'planNotedId' } as const, null)
+const planRemindedId = atom({ plugin: 'pulse-and-pause', key: 'planRemindedId' } as const, null)
+const planTold = atom({ plugin: 'pulse-and-pause', key: 'planTold' } as const, null)
+const planCancelPending = atom({ plugin: 'pulse-and-pause', key: 'planCancelPending' } as const, null)
+const shutdownCancelAsked = atom({ plugin: 'pulse-and-pause', key: 'shutdownCancelAsked' } as const, null)
+const sessionTitle = atom({ plugin: 'pulse-and-pause', key: 'sessionTitle' } as const, null)
+const shutdownReadiness = atom({ plugin: 'pulse-and-pause', key: 'shutdownReadiness' } as const, null)
+const isCheckingShutdown = atom({ plugin: 'pulse-and-pause', key: 'isCheckingShutdown' } as const, false)
+const shutdownPhase = atom({ plugin: 'pulse-and-pause', key: 'shutdownPhase' } as const, 'idle')
+const shutdownAt = atom({ plugin: 'pulse-and-pause', key: 'shutdownAt' } as const, null)
+const workingSince = atom({ plugin: 'pulse-and-pause', key: 'workingSince' } as const, null)
+const backgroundRuns = atom({ plugin: 'pulse-and-pause', key: 'backgroundRuns' } as const, [])
+const questionsClosed = atom({ plugin: 'pulse-and-pause', key: 'questionsClosed' } as const, false)
+const sessionRequest = atom({ plugin: 'pulse-and-pause', key: 'sessionRequest' } as const, null)
+const requestRole = atom({ plugin: 'pulse-and-pause', key: 'requestRole' } as const, null)
+const listedSessions = atom({ plugin: 'pulse-and-pause', key: 'listedSessions' } as const, [])
+const pausedByRequest = atom({ plugin: 'pulse-and-pause', key: 'pausedByRequest' } as const, null)
+const isIdlePause = atom({ plugin: 'pulse-and-pause', key: 'isIdlePause' } as const, false)
+const waitingSessions = atom({ plugin: 'pulse-and-pause', key: 'waitingSessions' } as const, [])
+const sessionsWithoutMod = atom({ plugin: 'pulse-and-pause', key: 'sessionsWithoutMod' } as const, 0)
 
 // The language before session.start has read the locale: the option, else the runtime's locale. Set by `register`.
 let fallbackLang: Lang = 'en'
 
 // What outlives a session (paused and kept-warm sessions by id, the cache lifetime last seen) lives in one file,
-// ~/.claude/cache-weather-and-pause-resume/state.json, not in `$.store`: the store is keyed by how the mod was loaded
+// ~/.claude/pulse-and-pause/state.json, not in `$.store`: the store is keyed by how the mod was loaded
 // (handed in by the desktop app „inline“, or by the CLI's own loader), so a pause kept there was gone after a restart
 // that loaded the mod the other way (2026-10-13). Each call spells its path out under the home folder, so the source
 // shows which files the mod touches.
@@ -936,8 +936,8 @@ async function readStateFile($: EngineInterface): Promise<StateFile> {
   const home = await homeDir($)
   if (home === null) return { kind: 'missing' }
   try {
-    if (!(await $.fs.exists(`${home}/.claude/cache-weather-and-pause-resume/state.json`))) return { kind: 'missing' }
-    const value: unknown = JSON.parse(await $.fs.read(`${home}/.claude/cache-weather-and-pause-resume/state.json`))
+    if (!(await $.fs.exists(`${home}/.claude/pulse-and-pause/state.json`))) return { kind: 'missing' }
+    const value: unknown = JSON.parse(await $.fs.read(`${home}/.claude/pulse-and-pause/state.json`))
     return value !== null && typeof value === 'object' && !Array.isArray(value)
       ? { kind: 'read', value: value as Persisted }
       : { kind: 'unreadable' }
@@ -995,7 +995,7 @@ async function writeStateFile(
   const text = stateText(withoutDeadKeys(change(before)))
   if (found.kind === 'read' && text === stateText(before)) return
   try {
-    await $.fs.write(`${home}/.claude/cache-weather-and-pause-resume/state.json`, text)
+    await $.fs.write(`${home}/.claude/pulse-and-pause/state.json`, text)
   } catch {
     // Not writable: the value lives in this session's state alone.
     return
@@ -1027,7 +1027,7 @@ async function currentSessionId($: EngineInterface): Promise<string | null> {
 // and its answer stay out of the conversation, and the fork may call no tool. A refresh reads the whole context from
 // the cache, so a session nobody works in is kept warm for a while only (keepWarmSpanMs).
 const KEEP_WARM_PROMPT =
-  'Automated keep-warm request of the cache-weather-and-pause-resume mod: it only keeps the prompt cache warm, and ' +
+  'Automated keep-warm request of the pulse-and-pause mod: it only keeps the prompt cache warm, and ' +
   'your reply is discarded. Reply with OK and nothing else.'
 // How often keep-warm looks whether a refresh is due; the earliest refresh is a minute before the cache lapses.
 const KEEP_WARM_CHECK_MS = 15_000
@@ -2101,8 +2101,8 @@ async function readRequest($: EngineInterface): Promise<SessionRequest | null> {
   const home = await homeDir($)
   if (home === null) return null
   try {
-    if (!(await $.fs.exists(`${home}/.claude/cache-weather-and-pause-resume/request.json`))) return null
-    const value: unknown = JSON.parse(await $.fs.read(`${home}/.claude/cache-weather-and-pause-resume/request.json`))
+    if (!(await $.fs.exists(`${home}/.claude/pulse-and-pause/request.json`))) return null
+    const value: unknown = JSON.parse(await $.fs.read(`${home}/.claude/pulse-and-pause/request.json`))
     return isSessionRequest(value) ? value : null
   } catch {
     return null
@@ -2114,7 +2114,7 @@ async function writeRequest($: EngineInterface, request: SessionRequest): Promis
   const home = await homeDir($)
   if (home === null) return
   try {
-    await $.fs.write(`${home}/.claude/cache-weather-and-pause-resume/request.json`, `${JSON.stringify(request, null, 2)}\n`)
+    await $.fs.write(`${home}/.claude/pulse-and-pause/request.json`, `${JSON.stringify(request, null, 2)}\n`)
   } catch {
     // Not writable: the other sessions do not learn of it, this one goes on alone.
   }
@@ -2778,7 +2778,7 @@ export const register: Register = (on, options) => {
   // call is answered here: nothing else runs. It changes the band, the state file and request.json: "paused" starts
   // the wait and countdown of a shutdown asked for, "running" calls it off and has the sessions this pause took along
   // carry on.
-  on('tool.call', { tool: 'mcp__cache-weather-and-pause-resume__pause_state' }, async ($, e) => {
+  on('tool.call', { tool: 'mcp__pulse-and-pause__pause_state' }, async ($, e) => {
     if (e.agentId !== undefined) return { result: 'Only the main conversation reports the pause; nothing changed.' }
     const state = (e as { state?: unknown }).state
     if (state === 'paused') {
@@ -2854,7 +2854,7 @@ export const register: Register = (on, options) => {
     return result
   })
 
-  on('tool.call', { tool: 'mcp__cache-weather-and-pause-resume__pause_sessions' }, async ($, e) => {
+  on('tool.call', { tool: 'mcp__pulse-and-pause__pause_sessions' }, async ($, e) => {
     if (e.agentId !== undefined) return { result: 'Only the main conversation answers this; nothing changed.' }
     const request = await read($, sessionRequest)
     if ((await read($, requestRole)) !== 'own' || request === null || request.state !== 'open') {
@@ -2915,7 +2915,7 @@ export const register: Register = (on, options) => {
   // passes its own event on or answers a fixed deny (0.12.4; `$`, `e` and `next` are every other hook's names).
   on('classic.PermissionRequest', async (permissionEngine, permissionAsk, permissionNext) => {
     const tool = permissionAsk.tool_name
-    const isOwn = tool === 'AskUserQuestion' || (typeof tool === 'string' && tool.startsWith('mcp__cache-weather-and-pause-resume__'))
+    const isOwn = tool === 'AskUserQuestion' || (typeof tool === 'string' && tool.startsWith('mcp__pulse-and-pause__'))
     const reason = isOwn ? null : await heldApproval(permissionEngine)
     if (reason !== null) return { decision: { behavior: 'deny', message: reason } }
     return permissionNext(permissionAsk)
@@ -3086,7 +3086,7 @@ export const register: Register = (on, options) => {
     if (isBandCollapsed) {
       return (
         <Box key="collapsed">
-          <Text>cache-weather-and-pause-resume</Text>
+          <Text>pulse-and-pause</Text>
         </Box>
       )
     }
@@ -3507,7 +3507,7 @@ export const register: Register = (on, options) => {
   // press, and a pane the person asks for is placed at any width. Opened through the band's closure, whose `$` is the
   // drawing's, it counted as opened unasked and waited undrawn in a terminal under 144 columns: the button did nothing
   // there. Should a surface still not place it, a toast says why.
-  on('ui.press', { plugin: 'cache-weather-and-pause-resume', element: 'sessions' }, async ($, e, next) => {
+  on('ui.press', { plugin: 'pulse-and-pause', element: 'sessions' }, async ($, e, next) => {
     const t = strings(await currentLang($), shutdownMode)
     const opened = await $.ui.open({ id: SESSIONS_PANE, title: t.sessionsTitle })
     if (!opened.isPlaced) $.ui.toast(`${t.sessionsTitle}: ${opened.reason}`)

@@ -5,12 +5,12 @@ import { modeWords } from './i18n'
 import type { Lang } from './i18n'
 import type { ShutdownMode } from '../types'
 
-export const PLUGIN = 'cache-weather-and-pause-resume'
+export const PLUGIN = 'pulse-and-pause'
 export const DEFAULT_ASK_ABOVE_MINUTES = 5
 
 /** The tool Claude tells the band with that the session is paused, or running again: its short and its full name. */
 export const PAUSE_TOOL_NAME = 'pause_state'
-export const PAUSE_TOOL = 'mcp__cache-weather-and-pause-resume__pause_state'
+export const PAUSE_TOOL = 'mcp__pulse-and-pause__pause_state'
 
 /**
  * What Claude reads about the tool. A pause asked for in any words or language gets the same steps as the button's,

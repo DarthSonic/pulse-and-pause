@@ -9,7 +9,7 @@ export type { LiveSession, RunsDecision, SessionRequest } from '../types'
 
 
 export const SESSIONS_TOOL_NAME = 'pause_sessions'
-export const SESSIONS_TOOL = 'mcp__cache-weather-and-pause-resume__pause_sessions'
+export const SESSIONS_TOOL = 'mcp__pulse-and-pause__pause_sessions'
 
 /** How often a session writes its sign of life and looks at the request. */
 export const HEARTBEAT_MS = 15_000
@@ -273,7 +273,7 @@ export function readDecisions(
 // ── A shutdown planned for a time (0.11.0) ──────────────────────────────────────────────────────────────────────────
 
 export const SCHEDULE_TOOL_NAME = 'schedule_shutdown'
-export const SCHEDULE_TOOL = 'mcp__cache-weather-and-pause-resume__schedule_shutdown'
+export const SCHEDULE_TOOL = 'mcp__pulse-and-pause__schedule_shutdown'
 
 // After the shutdown: a restart, or waking from standby or hibernation.
 function afterward(mode: ShutdownMode, lang: Lang): string {
@@ -377,14 +377,14 @@ export function estimateRule(lang: Lang): string {
 export function estimateRulePrompt(lang: Lang): string {
   const rule = estimateRule(lang)
   return lang === 'de'
-    ? `❗ Aufgaben-Zeile: Die Leiste von cache-weather-and-pause-resume kann den Fortschritt eines Hintergrundlaufs nur zeigen, wenn seine Beschreibung Dauer und Fertig-Uhrzeit nennt. Frag den Menschen jetzt in einem Dialog (AskUserQuestion), ob und wo dafür eine Regel stehen soll, je Möglichkeit mit einem Satz zu den Auswirkungen:
+    ? `❗ Aufgaben-Zeile: Die Leiste von pulse-and-pause kann den Fortschritt eines Hintergrundlaufs nur zeigen, wenn seine Beschreibung Dauer und Fertig-Uhrzeit nennt. Frag den Menschen jetzt in einem Dialog (AskUserQuestion), ob und wo dafür eine Regel stehen soll, je Möglichkeit mit einem Satz zu den Auswirkungen:
 1. Nur in diesem Projekt: in der CLAUDE.md dieses Projekts (gilt nur hier; ist die Datei eingecheckt, bekommen sie alle, die das Repo nutzen).
 2. Für dich allgemein: in ~/.claude/CLAUDE.md (gilt in allen deinen Projekten auf diesem Rechner, für niemanden sonst).
 3. Lieber nicht (nichts ändert sich; die Leiste zeigt weiter, seit wann ein Lauf läuft).
 Bei 1 oder 2 füge genau diese Zeile an passender Stelle hinzu, ohne Bestehendes zu ändern, und sag, wo sie steht:
 ${rule}
 Committe nichts ungefragt. Danach mach weiter, wo du warst.`
-    : `❗ Task row: the band of cache-weather-and-pause-resume can show a background run's progress only where its description gives its length and the time it will be done. Ask the person now in one dialog (AskUserQuestion) whether and where a rule for it should go, each choice with one sentence on what it means:
+    : `❗ Task row: the band of pulse-and-pause can show a background run's progress only where its description gives its length and the time it will be done. Ask the person now in one dialog (AskUserQuestion) whether and where a rule for it should go, each choice with one sentence on what it means:
 1. This project only: in this project's CLAUDE.md (applies here only; checked in, everyone using the repository gets it).
 2. For you everywhere: in ~/.claude/CLAUDE.md (applies in all your projects on this computer, for nobody else).
 3. Rather not (nothing changes; the band keeps showing since when a run runs).

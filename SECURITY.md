@@ -14,7 +14,7 @@ make it do more is a security problem, for example:
 - it starts a program other than the ones listed there, or one found through the session's folder or `PATH`;
 - the computer shuts down without a press of **Shutdown**, or the countdown cannot be cancelled;
 - a text the mod hands Claude carries content of a file, a transcript or a setting, or lets another party steer Claude;
-- it writes outside `~/.claude/cache-weather-and-pause-resume/`, or keep-warm sends a request anywhere but through
+- it writes outside `~/.claude/pulse-and-pause/`, or keep-warm sends a request anywhere but through
   the session's own client.
 
 ## Report a vulnerability
