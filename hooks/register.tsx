@@ -2655,9 +2655,8 @@ export const register: Register = (on, options) => {
     const result = await next(e)
     if (e.changed.includes('rateLimits')) await update($, usageWindows, () => usageOf(e.rateLimits))
     if (e.changed.includes('context')) {
-      const measuredWindow = compactWindowOf(e.context.breakdown)
-      if (measuredWindow !== null) await update($, compactWindow, () => measuredWindow)
-      const fill: ContextFill = fillAgainst(e.context, measuredWindow ?? (await read($, compactWindow)))
+      // The event never carries the breakdown: the window is the one refreshThreshold read last.
+      const fill: ContextFill = fillAgainst(e.context, await read($, compactWindow))
       await update($, context, () => fill)
       const at = await $.clock.now().catch(() => null)
       if (at !== null && !isReadingThreshold && at - thresholdReadAt >= THRESHOLD_REREAD_MS) {
