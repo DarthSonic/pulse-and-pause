@@ -86,8 +86,11 @@ export type Strings = {
   tasksDone: (done: number, total: number) => string
   taskSince: (minutes: number) => string
   taskNext: (subject: string) => string
-  /** More background runs than the one the task row names. */
+  /** More runs than the run rows name (0.13.0: a row of its own). */
   runsMore: (n: number) => string
+  /** A subagent not started yet, and one held on its own background work or an approval (0.13.0). */
+  runQueued: string
+  runWaiting: string
   /** A background run that ended: done, or stopped (failed, killed). */
   runDone: string
   runStopped: string
@@ -195,7 +198,9 @@ const DE: Omit<Strings, keyof ModeTexts> = {
   tasksDone: (done, total) => `${done}/${total} erledigt`,
   taskSince: m => `seit ${duration(m)}`,
   taskNext: subject => `als Nächstes: ${subject}`,
-  runsMore: n => (n === 1 ? ' · +1 weiterer Lauf' : ` · +${n} weitere Läufe`),
+  runsMore: n => (n === 1 ? '+1 weiterer Lauf' : `+${n} weitere Läufe`),
+  runQueued: 'eingereiht',
+  runWaiting: 'wartet',
   runDone: 'fertig',
   runStopped: 'abgebrochen',
   tasksLeft: n => (n === null || n <= 0 ? '' : n === 1 ? ' · 1 Task läuft noch' : ` · ${n} Tasks laufen noch`),
@@ -293,7 +298,9 @@ const EN: Omit<Strings, keyof ModeTexts> = {
   tasksDone: (done, total) => `${done}/${total} done`,
   taskSince: m => `for ${duration(m)}`,
   taskNext: subject => `next: ${subject}`,
-  runsMore: n => (n === 1 ? ' · +1 more run' : ` · +${n} more runs`),
+  runsMore: n => (n === 1 ? '+1 more run' : `+${n} more runs`),
+  runQueued: 'queued',
+  runWaiting: 'waiting',
   runDone: 'done',
   runStopped: 'stopped',
   tasksLeft: n => (n === null || n <= 0 ? '' : n === 1 ? ' · 1 task still running' : ` · ${n} tasks still running`),

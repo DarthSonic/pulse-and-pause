@@ -13,8 +13,15 @@ Versions from 0.9.0 on carry a git tag `v<version>`, except 0.12.2; earlier vers
 - **Fixed: what Claude is told after it cancels a shutdown.** The tool's answer said the sessions stay paused; since
   0.11.0 the sessions the shutdown paused carry on, and only the one that asked for it, and any paused before, stay
   paused.
+- **A row for each run, subagents included.** The runs in flight have a row each, up to three, in the order they
+  started, and a fourth row counts the rest (`+2 weitere Läufe`, `+2 more runs`); so far one row named the first and
+  counted the rest after it. A subagent of the main conversation shows from its Agent call on, also one Claude waits
+  for, named by its type where the call gives one (`⧗ Explore: API-Aufrufe finden · seit 3 min`), with its state as
+  Claude Code lists it: `⋯ … · eingereiht` (`queued`) before it starts, `⧗ … · wartet` (`waiting`) while it waits on
+  its own background work or an approval. Two subagents with the same description keep a row each. A workflow's
+  agents get no rows of their own: `$.agent.list()` lists none of them.
 - **Correction to 0.12.0:** “a run shows at once as it starts” held for shell commands sent to the background; a
-  background subagent showed from Claude's next stop.
+  background subagent showed from Claude's next stop until 0.13.0.
 
 ## 0.12.7 — 2026-12-06
 

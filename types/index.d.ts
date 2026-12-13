@@ -27,6 +27,21 @@ export type CompactPhase = 'idle' | 'queued' | 'running' | 'fresh'
  */
 export type CompactionSeen = { at: number; isAuto: boolean; countBefore: number | null; countAfter: number | null }
 
+/**
+ * A subagent of the main conversation in the run rows (0.13.0), from its Agent call on: `id` is the call's,
+ * `agentId` the subagent's once known (the call's answer for one in the background, else `$.agent.list()`), and
+ * `isForeground` whether Claude waits for it. Its state is as `$.agent.list()` last told it.
+ */
+export type AgentRow = {
+  id: string
+  agentId: string | null
+  description: string
+  label: string
+  startedAt: number
+  state: 'running' | 'queued' | 'waiting'
+  isForeground: boolean
+}
+
 /** Where the session stands: working, asked to pause and finishing up, or paused until „weitermachen“. */
 export type PausePhase = 'running' | 'pausing' | 'paused'
 
@@ -188,6 +203,8 @@ declare module 'claude-code' {
       agentRuns: string[]
       /** Shell commands of the main conversation running in the foreground now: shown from 10 seconds on. */
       foregroundRuns: { id: string; words: string; startedAt: number }[]
+      /** The main conversation's subagents in flight, one row each (0.13.0): see AgentRow. */
+      agentRows: AgentRow[]
       /** Runs whose notice said they ended, by description: when, whether they completed, when they were seen first. */
       runsEnded: Record<string, { at: number; isDone: boolean; seenAt: number | null }>
       /** The session's id, the key its pause is kept under in the state file. */

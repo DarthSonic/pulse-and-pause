@@ -35,6 +35,7 @@ import {
   weather,
   withGrowth,
 } from '../hooks/logic'
+import { agentLabel, agentStateOf, runRows } from '../hooks/pause'
 
 // The context forecast (0.10.0): the median growth of the last five turns, from three turns on.
 describe('the context forecast', () => {
@@ -68,6 +69,64 @@ describe('the last compaction', () => {
     expect(compactionChange(150_000, null)).toBeNull()
     expect(compactionChange(0, 30_000)).toBeNull()
     expect(compactionChange(Number.NaN, 30_000)).toBeNull()
+  })
+})
+
+// The run rows (0.13.0): up to three runs, one row each, and a row that counts the rest.
+describe('the run rows', () => {
+  const words = { since: (m: number) => (m < 1 ? 'seit < 1 min' : `seit ${m} min`), queued: 'eingereiht', waiting: 'wartet', more: (n: number) => `+${n} weitere` }
+  const T = 1_000_000
+  test('each run with its state; a bar where its words carry an estimate; the rest counted in a row of its own', async () => {
+    const rows = runRows(
+      [
+        { label: 'Explore: API-Aufrufe finden', startedAt: T - 3 * 60_000, state: 'running', canTakeEstimate: false },
+        { label: 'Testsuite (ca. 10 min)', startedAt: T - 6 * 60_000, state: 'running', canTakeEstimate: true },
+        { label: 'Code-Review', startedAt: T, state: 'waiting', canTakeEstimate: false },
+        { label: 'Plan', startedAt: T, state: 'queued', canTakeEstimate: false },
+        { label: 'Build', startedAt: T, state: 'running', canTakeEstimate: true },
+      ],
+      T,
+      words,
+    )
+    expect(rows.map(row => row.text)).toEqual([
+      '⧗ Explore: API-Aufrufe finden · seit 3 min',
+      '▰▰▰▱▱ ~60 % · Testsuite (ca. 10 min)',
+      '⧗ Code-Review · wartet',
+      '+2 weitere',
+    ])
+    expect(rows.some(row => row.wantsEstimate)).toBe(false)
+  })
+
+  test('a command without an estimate wants one; a subagent never; three runs need no count', async () => {
+    const rows = runRows(
+      [
+        { label: 'Explore: Suche', startedAt: T, state: 'running', canTakeEstimate: false },
+        { label: 'npm test', startedAt: T, state: 'running', canTakeEstimate: true },
+        { label: 'Plan', startedAt: T, state: 'queued', canTakeEstimate: false },
+      ],
+      T,
+      words,
+    )
+    expect(rows.map(row => [row.text, row.wantsEstimate])).toEqual([
+      ['⧗ Explore: Suche · seit < 1 min', false],
+      ['⧗ npm test · seit < 1 min', true],
+      ['⋯ Plan · eingereiht', false],
+    ])
+    expect(runRows([], T, words)).toEqual([])
+  })
+
+  test('a subagent is named by its type where the call gives one of its own; its state by $.agent.list()', async () => {
+    expect(agentLabel(' API-Aufrufe finden ', 'Explore')).toBe('Explore: API-Aufrufe finden')
+    expect(agentLabel('Review', 'general-purpose')).toBe('Review')
+    expect(agentLabel('Review', undefined)).toBe('Review')
+    expect(agentStateOf('running')).toEqual({ isEnded: false, state: 'running' })
+    expect(agentStateOf('pending')).toEqual({ isEnded: false, state: 'queued' })
+    expect(agentStateOf('waiting')).toEqual({ isEnded: false, state: 'waiting' })
+    expect(agentStateOf('idle')).toEqual({ isEnded: false, state: 'waiting' })
+    expect(agentStateOf('something new')).toEqual({ isEnded: false, state: 'running' })
+    expect(agentStateOf('completed')).toEqual({ isEnded: true, isDone: true })
+    expect(agentStateOf('failed')).toEqual({ isEnded: true, isDone: false })
+    expect(agentStateOf('killed')).toEqual({ isEnded: true, isDone: false })
   })
 })
 

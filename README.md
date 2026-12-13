@@ -69,10 +69,15 @@ the band to cancel”), or the pause (“Paused for 12 min · expand the band to
 
 **Task rows** (option `taskProgress`): while Claude works through a task list (its task tools, or the desktop app's
 plan), a row under the bar shows how many tasks are done, the one at work and since when (`▰▰▱▱▱ 2/5 done · Writing
-tests · for 4 min`), and `5/5 done` for ten seconds once all are; it follows the list as Claude keeps it. A row of its
-own shows the background run in flight: `⧗ Test suite · for 12 min`, or, where the run's description says how long it
-takes, a bar estimating how far it is (`▰▰▰▱▱ ~63 % · Test suite (~44 min, done ~11:31)`); a run that ended shows as
-done or stopped for ten seconds, and the next one in flight takes its place. It is redrawn every minute.
+tests · for 4 min`), and `5/5 done` for ten seconds once all are; it follows the list as Claude keeps it. Apart from it,
+the runs in flight have a row each, up to three, in the order they started, and one more row counts the rest
+(`+2 more runs`): the background runs, a foreground command once it has run ten seconds, and from 0.13.0 each subagent
+of the main conversation from its Agent call on, whether Claude waits for it or it runs in the background, named by
+its type where the call gives one (`⧗ Explore: Find the API calls · for 3 min`). A row reads `⧗ Test suite · for 12 min`,
+or, where the run's description says how long it takes, a bar estimating how far it is (`▰▰▰▱▱ ~63 % · Test suite
+(~44 min, done ~11:31)`); a subagent not started yet reads `⋯ … · queued`, one held on its own background work or an
+approval `⧗ … · waiting`. Once none is in flight, the one that ended last shows as done or stopped for ten seconds.
+The rows are redrawn every minute, and when the mod sees a run start or end.
 
 > [!TIP]
 > **Progress for background runs.** Claude does not write how long a run takes by itself. Add this line to your
@@ -381,7 +386,7 @@ A mod installed at the user scope from a terminal also loads in the Claude deskt
 | `keepWarm` | `on` | Whether a new session starts with keep-warm checked; `off` starts it unchecked. |
 | `keepWarmHours` | `8` | How long keep-warm goes on with the 1-hour cache in a session nobody works in: 1 to 18 hours. Up to 18 a refresh costs less than building the cache again (a tenth of the input price or less, on Opus 5.5 a twentieth, against twice); about 16 keeps it warm overnight. The 5-minute cache keeps 45 minutes. |
 | `notifications` | `on` | A notification as the shutdown countdown starts; `off` sends none. |
-| `taskProgress` | `on` | The task rows: Claude's task list or plan, and the background run in flight; `off` shows neither and reads no task list or plan; the background runs the Stop hook reports are still read, for the pause and the other sessions. |
+| `taskProgress` | `on` | The task rows: Claude's task list or plan, and the runs in flight; `off` shows neither and reads no task list or plan; the background runs the Stop hook reports are still read, for the pause and the other sessions. |
 | `shutdownMode` | `shutdown` | What the shutdown button does: `shutdown`, `sleep` (standby) or `hibernate`; the button is named after it. |
 
 Set them with `/plugin configure cache-weather-and-pause-resume@darthsonic`, or in `~/.claude/settings.json`:
@@ -512,7 +517,9 @@ on unchanged: `classic.UserPromptSubmit` (the session's title),
 `classic.Stop` (transcript path, running background tasks and which are subagents), `tool.call` on the task tools
 (`TaskCreate`, `TaskUpdate`, `TaskList`, `TodoWrite`) and the desktop app's plan (`mcp__ccd_turn__update_plan`) for the
 task row, and on Bash and PowerShell for the run row (the description, or the command's first line where there is
-none, and whether the result says it runs in the background), `prompt.submit` (a background run's notice that it ended, by its text), `classic.PostModelSwitch` (the cache lifetime, and
+none, and whether the result says it runs in the background), on `Agent` for the run rows (0.13.0: the description and
+type, whether Claude waits for the subagent or it runs in the background, and the subagent's id the answer names; the
+mod reads the subagents' states with `$.agent.list()`), `prompt.submit` (a background run's notice that it ended, by its text), `classic.PostModelSwitch` (the cache lifetime, and
 whether the model changed), `classic.Notification` (a permission prompt waits for you), `tool.call` otherwise (when a call of the
 conversation has run, and when a question to you is answered), `turn.step` (token counts, the model it names, and when a request reads
 the cache) and `session.measure` (token counts, the window the session compacts at, and the usage windows of a subscription), `turn.complete`, `session.end`, and `session.compact`

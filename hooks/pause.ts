@@ -210,6 +210,71 @@ export function minutesBetween(from: number | null, to: number): number | null {
   return Math.floor((to - from) / 60_000)
 }
 
+// ── The run rows (0.13.0) ──────────────────────────────────────────────────────────────────────────────────────────
+
+/** The run rows name this many runs, one row each; a row of its own counts the rest. */
+export const RUN_ROWS_SHOWN = 3
+
+/** A run as the rows show it: a background or foreground command, or a subagent. */
+export type RunItem = {
+  /** What the row names it by: its description, a subagent's with its type before it. */
+  label: string
+  /** When it started, or was first seen. */
+  startedAt: number
+  /** `queued`: a subagent not started yet; `waiting`: one held, on its own background work or an approval. */
+  state: 'running' | 'queued' | 'waiting'
+  /** Whether its words could carry an estimate Claude did not give: a command's, not a subagent's. */
+  canTakeEstimate: boolean
+}
+
+export type RunRowWords = {
+  since: (minutes: number) => string
+  queued: string
+  waiting: string
+  more: (count: number) => string
+}
+
+/**
+ * The rows for the runs in flight, in the order given: up to three, each with its state, a bar where its words say
+ * how long it takes, else since when; then one row that counts the rest. `wantsEstimate` marks a row whose run could
+ * take an estimate and has none.
+ */
+export function runRows(items: readonly RunItem[], at: number, words: RunRowWords): { text: string; wantsEstimate: boolean }[] {
+  const rows = items.slice(0, RUN_ROWS_SHOWN).map(item => {
+    const name = item.label.length > 90 ? `${item.label.slice(0, 89)}…` : item.label
+    if (item.state === 'queued') return { text: `⋯ ${name} · ${words.queued}`, wantsEstimate: false }
+    if (item.state === 'waiting') return { text: `⧗ ${name} · ${words.waiting}`, wantsEstimate: false }
+    const span = runSpan(item.label, item.startedAt)
+    if (span === null) {
+      return { text: `⧗ ${name} · ${words.since(minutesBetween(item.startedAt, at) ?? 0)}`, wantsEstimate: item.canTakeEstimate }
+    }
+    const share = Math.min(1, Math.max(0, (at - span.start) / (span.end - span.start)))
+    const filled = Math.round(share * 5)
+    return { text: `${'▰'.repeat(filled)}${'▱'.repeat(5 - filled)} ~${Math.round(share * 100)} % · ${name}`, wantsEstimate: false }
+  })
+  const rest = items.length - RUN_ROWS_SHOWN
+  return rest > 0 ? [...rows, { text: words.more(rest), wantsEstimate: false }] : rows
+}
+
+/** A subagent's row label: its description, with the type before it where the call names one of its own. */
+export function agentLabel(description: string, type: string | undefined): string {
+  const words = description.trim()
+  const kind = (type ?? '').trim()
+  return kind === '' || kind === 'general-purpose' ? words : `${kind}: ${words}`
+}
+
+/**
+ * Where a subagent stands, by `$.agent.list()`'s status: in flight with its state, or ended (done, or stopped where
+ * it failed or was killed). An unknown word counts as running.
+ */
+export function agentStateOf(status: string): { isEnded: false; state: RunItem['state'] } | { isEnded: true; isDone: boolean } {
+  if (status === 'completed') return { isEnded: true, isDone: true }
+  if (status === 'failed' || status === 'killed') return { isEnded: true, isDone: false }
+  if (status === 'pending') return { isEnded: false, state: 'queued' }
+  if (status === 'waiting' || status === 'idle') return { isEnded: false, state: 'waiting' }
+  return { isEnded: false, state: 'running' }
+}
+
 export function formatMinutes(minutes: number, lang: Lang): string {
   if (minutes < 60) {
     if (lang === 'de') return minutes === 1 ? '1 Minute' : `${minutes} Minuten`

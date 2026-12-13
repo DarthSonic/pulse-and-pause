@@ -73,10 +73,16 @@ aufklappen für Weiter“). Aufgeklappt verschwindet die Zeile.
 **Aufgaben-Zeilen** (Option `taskProgress`): Solange Claude eine Aufgabenliste abarbeitet (seine Aufgaben-Werkzeuge
 oder der Plan der Desktop-App), zeigt eine Zeile unter dem Balken, so wie Claude die Liste führt, wie viele Aufgaben
 erledigt sind, welche gerade läuft und seit wann (`▰▰▱▱▱ 2/5 erledigt · Schreibe Tests · seit 4 min`), und `5/5
-erledigt` noch zehn Sekunden, wenn alle fertig sind. Eine eigene Zeile darunter zeigt den laufenden Hintergrundlauf:
-`⧗ Testsuite · seit 12 min`, oder, wo seine Beschreibung die Dauer nennt, einen Balken, wie weit er etwa ist (`▰▰▰▱▱
-~63 % · Testsuite (ca. 44 min, fertig ca. 11:31)`); ein beendeter Lauf steht zehn Sekunden als fertig oder abgebrochen da, und der
-nächste laufende nimmt seinen Platz ein. Sie rechnet jede Minute neu.
+erledigt` noch zehn Sekunden, wenn alle fertig sind. Darunter hat jeder laufende Lauf eine eigene Zeile, bis zu drei,
+in der Reihenfolge, in der sie starteten, und eine weitere Zeile zählt die übrigen (`+2 weitere Läufe`): die
+Hintergrundläufe, ein Befehl im Vordergrund, sobald er zehn Sekunden läuft, und ab 0.13.0 jeder Subagent der
+Hauptunterhaltung ab seinem Agent-Aufruf, ob Claude auf ihn wartet oder er im Hintergrund läuft, mit seinem Typ davor,
+wo der Aufruf einen nennt (`⧗ Explore: API-Aufrufe finden · seit 3 min`). Eine Zeile lautet `⧗ Testsuite · seit 12 min`
+oder, wo die Beschreibung des Laufs die Dauer nennt, zeigt einen Balken, wie weit er etwa ist (`▰▰▰▱▱ ~63 % · Testsuite
+(ca. 44 min, fertig ca. 11:31)`); ein Subagent, der noch nicht gestartet ist, steht als `⋯ … · eingereiht`, einer, der
+auf eigene Hintergrundarbeit oder eine Freigabe wartet, als `⧗ … · wartet`. Läuft keiner mehr, steht der zuletzt
+beendete zehn Sekunden als fertig oder abgebrochen da. Die Zeilen rechnen jede Minute neu und sobald der Mod einen Lauf
+starten oder enden sieht.
 
 > [!TIP]
 > **Fortschritt für Hintergrundläufe.** Wie lange ein Lauf dauert, schreibt Claude nicht von sich aus dazu. Füge diese
@@ -397,7 +403,7 @@ Zustandsdatei (`~/.claude/cache-wetter/`) wird nicht übernommen und kann weg.
 | `keepWarm` | `on` | Ob eine neue Sitzung mit gesetztem Keep-warm startet; `off` startet ohne. |
 | `keepWarmHours` | `8` | Wie lange Keep-warm beim 1-Stunden-Cache in einer Sitzung weiterläuft, in der niemand arbeitet: 1 bis 18 Stunden. Bis 18 kostet eine Auffrischung weniger als ein Neuaufbau (ein Zehntel des Input-Preises oder weniger, bei Opus 5.5 ein Zwanzigstel, gegen das Doppelte); etwa 16 hält ihn über Nacht warm. Der 5-Minuten-Cache bleibt bei 45 Minuten. |
 | `notifications` | `on` | Eine Benachrichtigung, wenn der Shutdown-Countdown startet; `off` schickt keine. |
-| `taskProgress` | `on` | Die Aufgaben-Zeilen: Claudes Aufgabenliste oder Plan und der laufende Hintergrundlauf; `off` zeigt keine und liest keine Aufgabenliste und keinen Plan; die Hintergrund-Läufe, die der Stop-Hook meldet, liest der Mod weiter, für die Pause und die anderen Sitzungen. |
+| `taskProgress` | `on` | Die Aufgaben-Zeilen: Claudes Aufgabenliste oder Plan und die laufenden Läufe; `off` zeigt keine und liest keine Aufgabenliste und keinen Plan; die Hintergrund-Läufe, die der Stop-Hook meldet, liest der Mod weiter, für die Pause und die anderen Sitzungen. |
 | `shutdownMode` | `shutdown` | Was der Shutdown-Knopf tut: `shutdown`, `sleep` (Standby) oder `hibernate` (Ruhezustand); der Knopf heißt danach. |
 
 Setzen mit `/plugin configure cache-weather-and-pause-resume@darthsonic` oder in `~/.claude/settings.json`:
@@ -537,7 +543,9 @@ und reicht sein Ereignis unverändert weiter: `classic.UserPromptSubmit` (der Ti
 Aufgaben-Werkzeuge (`TaskCreate`, `TaskUpdate`, `TaskList`, `TodoWrite`) und den Plan der Desktop-App
 (`mcp__ccd_turn__update_plan`) für die Aufgaben-Zeile sowie auf Bash und PowerShell für die Lauf-Zeile (die
 Beschreibung, oder die erste Zeile des Befehls, wo es keine gibt, und ob das Ergebnis sagt, dass er im Hintergrund
-läuft), `prompt.submit` (die Meldung eines
+läuft), auf `Agent` für die Lauf-Zeilen (0.13.0: Beschreibung und Typ, ob Claude auf den Subagenten wartet oder er
+im Hintergrund läuft, und die ID des Subagenten, die die Antwort nennt; den Zustand der Subagenten liest der Mod mit
+`$.agent.list()`), `prompt.submit` (die Meldung eines
 Hintergrundlaufs, dass er endete, an ihrem Text), `classic.PostModelSwitch` (die
 Cache-Laufzeit, und ob das Modell wechselte), `classic.Notification` (eine Berechtigungsfrage wartet auf dich),
 `tool.call` sonst (wann ein Aufruf der Unterhaltung gelaufen ist, und wann eine Rückfrage an dich beantwortet ist),

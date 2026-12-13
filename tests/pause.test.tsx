@@ -400,20 +400,25 @@ describe('the pause button', () => {
     expect(await ui.find({ type: 'Text', text: /^✓ Kurzer Lauf · fertig$/ })).toBeDefined()
     await clock.advance(2_000)
     expect(await ui.find({ type: 'Text', text: /Lauf/ })).toBeUndefined()
-    // Three sent to the background at once (live, 2026-11-25: two were lost): all counted; as one ends, the next takes
-    // its place, whether its span is known or not, and the last one's end shows.
+    // Four sent to the background at once (live, 2026-11-25: two were lost): all counted, three in rows of their own
+    // and the fourth in the count (0.13.0); as one ends, the next takes its place, and the last one's end shows.
     await Promise.all(
-      ['Lauf A1', 'Lauf A2', 'Lauf A3'].map(description =>
+      ['Lauf A1', 'Lauf A2', 'Lauf A3', 'Lauf A4'].map(description =>
         $.tool.call({ tool: 'Bash', command: 'sleep 1', description, run_in_background: true } as never),
       ),
     )
-    expect(await ui.find({ type: 'Text', text: /^⧗ Lauf A1 · seit < 1 min · \+2 weitere Läufe$/ })).toBeDefined()
+    for (const name of ['A1', 'A2', 'A3']) expect(await ui.find({ type: 'Text', text: new RegExp(`^⧗ Lauf ${name} · seit < 1 min$`) })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^\+1 weiterer Lauf$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Lauf A4/ })).toBeUndefined()
     await $.prompt.submit({ text: notice('Lauf A1', 'completed'), wait: false, origin: { kind: 'task-notification' } })
-    expect(await ui.find({ type: 'Text', text: /^⧗ Lauf A2 · seit < 1 min · \+1 weiterer Lauf$/ })).toBeDefined()
-    await $.prompt.submit({ text: notice('Lauf A2', 'completed'), wait: false, origin: { kind: 'task-notification' } })
-    expect(await ui.find({ type: 'Text', text: /^⧗ Lauf A3 · seit < 1 min$/ })).toBeDefined()
-    await $.prompt.submit({ text: notice('Lauf A3', 'completed'), wait: false, origin: { kind: 'task-notification' } })
-    expect(await ui.find({ type: 'Text', text: /^✓ Lauf A3 · fertig$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^⧗ Lauf A4 · seit < 1 min$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /weiterer Lauf/ })).toBeUndefined()
+    for (const name of ['A2', 'A3']) {
+      await $.prompt.submit({ text: notice(`Lauf ${name}`, 'completed'), wait: false, origin: { kind: 'task-notification' } })
+    }
+    expect(await ui.find({ type: 'Text', text: /^⧗ Lauf A4 · seit < 1 min$/ })).toBeDefined()
+    await $.prompt.submit({ text: notice('Lauf A4', 'completed'), wait: false, origin: { kind: 'task-notification' } })
+    expect(await ui.find({ type: 'Text', text: /^✓ Lauf A4 · fertig$/ })).toBeDefined()
     await ui.unmount()
   })
 
@@ -499,7 +504,8 @@ describe('the pause button', () => {
         { id: 'b1', type: 'shell', status: 'running', description: 'Knob register test' },
       ],
     })
-    expect(await ui.find({ type: 'Text', text: /^⧗ R2 code review of S6 · seit < 1 min · \+1 weiterer Lauf$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^⧗ R2 code review of S6 · seit < 1 min$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^⧗ Knob register test · seit < 1 min$/ })).toBeDefined()
     // Another subagent's loop, or a teammate's turn, ends: the run stays.
     await $.turn.complete({ turnId: 'x1', agentId: 'a9', reason: 'answer', answer: 'Fertig.' } as never)
     expect(await ui.find({ type: 'Text', text: /R2 code review of S6/ })).toBeDefined()
@@ -508,6 +514,69 @@ describe('the pause button', () => {
     await $.turn.complete({ turnId: 'r2', agentId: 'a1', reason: 'answer', answer: 'Fertig.' } as never)
     expect(await ui.find({ type: 'Text', text: /R2 code review of S6/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /^⧗ Knob register test · seit < 1 min$/ })).toBeDefined()
+    await ui.unmount()
+  })
+
+  // 0.13.0: a subagent of the main conversation has a row of its own from its Agent call on, by the call's id, while
+  // Claude waits for it and in the background until its loop ends, with its state as $.agent.list() tells it. Two with
+  // the same description stay two, and those a stop lists as well show once.
+  test('subagents show as their Agent calls start, each in a row of its own, with their state', { options: { language: 'de', taskProgress: 'on' } }, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: 9_000_000 })
+    disk(on)
+    engine(on)
+    let listed = [
+      { id: 'bg1', description: 'Review', type: 'general-purpose', status: 'running' },
+      { id: 'bg2', description: 'Review', type: 'general-purpose', status: 'pending' },
+      { id: 'fg1', description: 'API-Aufrufe finden', type: 'Explore', status: 'waiting' },
+    ]
+    on('agent.list', () => ({ value: listed }) as never)
+    on('turn.complete', () => ({ text: '' }))
+    // One in the background answers at once with its subagent's id; the one Claude waits for, once the test lets it.
+    let launched = 0
+    let finish: (answer: unknown) => void = () => undefined
+    on('tool.call', { tool: 'Agent' }, ($, e) => {
+      const call = e as { description: string; run_in_background?: boolean }
+      if (call.run_in_background === true) {
+        return { result: { status: 'async_launched', agentId: `bg${++launched}`, description: call.description, prompt: 'p', outputFile: 'o' }, text: 'launched' } as never
+      }
+      return new Promise(resolve => {
+        finish = resolve
+      }) as never
+    })
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await $.classic.SessionStart({ source: 'startup', session_id: 'g1' })
+    await $.tool.call({ tool: 'Agent', description: 'Review', prompt: 'p', run_in_background: true } as never)
+    await $.tool.call({ tool: 'Agent', description: 'Review', prompt: 'p', run_in_background: true } as never)
+    const waited = $.tool.call({ tool: 'Agent', description: 'API-Aufrufe finden', prompt: 'p', subagent_type: 'Explore' } as never)
+    // At once, all three as running; two seconds on, as $.agent.list() tells them.
+    expect(await ui.findAll({ type: 'Text', text: /^⧗ Review · seit < 1 min$/ })).toHaveLength(2)
+    expect(await ui.find({ type: 'Text', text: /^⧗ Explore: API-Aufrufe finden · seit < 1 min$/ })).toBeDefined()
+    await clock.advance(2_500)
+    expect(await ui.findAll({ type: 'Text', text: /^⧗ Review · seit < 1 min$/ })).toHaveLength(1)
+    expect(await ui.find({ type: 'Text', text: /^⋯ Review · eingereiht$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^⧗ Explore: API-Aufrufe finden · wartet$/ })).toBeDefined()
+    // Claude's wait ends: that row goes (its end shows only once nothing else runs).
+    finish({ result: { status: 'completed', content: [], prompt: 'p' }, text: 'Fertig.' })
+    await waited
+    expect(await ui.find({ type: 'Text', text: /Explore/ })).toBeUndefined()
+    // A stop that lists the two in the background shows them once, not twice; a subagent asks for no estimate.
+    await $.classic.Stop({
+      ...stop(undefined, 'g1'),
+      background_tasks: [
+        { id: 'bg1', type: 'subagent', status: 'running', description: 'Review' },
+        { id: 'bg2', type: 'subagent', status: 'running', description: 'Review' },
+      ],
+    })
+    expect(await ui.findAll({ type: 'Text', text: /Review/ })).toHaveLength(2)
+    expect(await ui.find({ key: 'task-estimate' })).toBeUndefined()
+    // Their loops end: each row goes, and the last one's end shows.
+    listed = listed.map(agent => (agent.id === 'bg1' ? { ...agent, status: 'completed' } : agent))
+    await $.turn.complete({ turnId: 't1', agentId: 'bg1', reason: 'answer', answer: 'Fertig.' } as never)
+    expect(await ui.findAll({ type: 'Text', text: /Review/ })).toHaveLength(1)
+    listed = listed.map(agent => (agent.id === 'bg2' ? { ...agent, status: 'failed' } : agent))
+    await $.turn.complete({ turnId: 't2', agentId: 'bg2', reason: 'answer', answer: '' } as never)
+    expect(await ui.find({ type: 'Text', text: /^✗ Review · abgebrochen$/ })).toBeDefined()
     await ui.unmount()
   })
 

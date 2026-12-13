@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { ClassicResultOf, EngineInterface, Register, Timer } from 'claude-code'
 
 import type {
+  AgentRow,
   TaskEntry,
   CompactPhase,
   CompactionSeen,
@@ -78,9 +79,13 @@ import {
   pauseToolDescription,
   resumeContext,
   resumeText,
+  agentLabel,
+  agentStateOf,
+  runRows,
   runsInFlight,
   shutdownNote,
 } from './pause'
+import type { RunItem } from './pause'
 import {
   HEARTBEAT_MS,
   RECENT_TRANSCRIPT_MS,
@@ -176,6 +181,7 @@ const foregroundRuns = atom(
   { plugin: 'cache-weather-and-pause-resume', key: 'foregroundRuns' } as const,
   [] as { id: string; words: string; startedAt: number }[],
 )
+const agentRows = atom({ plugin: 'cache-weather-and-pause-resume', key: 'agentRows' } as const, [] as AgentRow[])
 // A foreground command shows in the run row once it has run this long: shorter ones would only flicker.
 const FOREGROUND_SHOWN_AFTER_MS = 10_000
 const runsEnded = atom(
@@ -271,6 +277,8 @@ async function tick($: EngineInterface): Promise<void> {
   const at = await $.clock.now()
   await update($, now, () => at)
   await syncCollapsedStatus($)
+  // The subagents' rows: their states, at most every 10 s (0.13.0).
+  await refreshAgentStates($).catch(() => undefined)
 }
 
 // Claude's task list, read off the task tools as they run (local test, 2026-11-25): TaskCreate adds one, TaskUpdate
@@ -401,10 +409,12 @@ async function taskRowText($: EngineInterface, t: ReturnType<typeof strings>, at
   return upcoming === undefined ? head : `${head} · ${t.taskNext(upcoming.subject)}`
 }
 
-// No task list (or one done a while ago): the background run in flight in its place (the person, 2026-11-25). Where
-// Claude's description says how long it takes or when it ends, a bar estimates the part done; else since when it runs.
-// Whether the task row last drawn showed a run without an estimate: where the "!" may stand.
-let lastRowWantsEstimate = false
+// The runs in flight, one row each (0.13.0; one row before, the person, 2026-11-25). Where Claude's description says
+// how long a run takes or when it ends, a bar estimates the part done; else since when it runs. Agent calls of the
+// main conversation without an id of their own are told apart by a count; their states are read at most this often.
+let agentCallCount = 0
+let agentStatesReadAt = 0
+const AGENT_STATES_REREAD_MS = 10_000
 
 // The runs list is changed by one change at a time (live, 2026-11-25: of three runs sent to the background at once one
 // was lost, as their changes overlapped): each waits for the one before.
@@ -448,43 +458,101 @@ async function noteForegroundStart($: EngineInterface, input: Record<string, unk
   return id
 }
 
-async function runRowText($: EngineInterface, t: ReturnType<typeof strings>, at: number): Promise<string | null> {
-  const background = await read($, backgroundRuns)
-  // Foreground commands that have run 10 seconds count beside the background runs, after them.
+// The rows of the runs in flight, in the order they started (0.13.0): the main conversation's subagents by their Agent
+// calls, the background runs (a subagent among them once, by its row), the foreground commands from 10 seconds on.
+// None in flight: the one that ended last, for ten seconds.
+async function runRowsText($: EngineInterface, t: ReturnType<typeof strings>, at: number): Promise<{ text: string; wantsEstimate: boolean }[]> {
+  const agents = await read($, agentRows)
+  const agentWords = new Set(agents.map(row => row.description))
+  const seen = await read($, runsSeenAt)
+  const subagents = await read($, agentRuns)
+  const background = (await read($, backgroundRuns)).filter(run => !agentWords.has(run))
   const foreground = (await read($, foregroundRuns)).filter(run => at - run.startedAt >= FOREGROUND_SHOWN_AFTER_MS)
-  if (background.length === 0 && foreground.length > 0) {
-    const first = foreground[0]
-    if (first !== undefined) return foregroundRowText(t, first, at, foreground.length - 1)
-  }
-  const runs = [...background, ...foreground.map(run => run.words)]
-  if (runs.length === 0) return endedRunText($, t, at)
-  const run = runs[0] ?? ''
-  const seenAt = (await read($, runsSeenAt))[run] ?? at
-  const name = run.length > 90 ? `${run.slice(0, 89)}…` : run
-  const more = runs.length > 1 ? t.runsMore(runs.length - 1) : ''
-  const span = runSpan(run, seenAt)
-  if (span === null) {
-    lastRowWantsEstimate = !(await read($, agentRuns)).includes(run)
-    return `⧗ ${name} · ${t.taskSince(minutesBetween(seenAt, at) ?? 0)}${more}`
-  }
-  const share = Math.min(1, Math.max(0, (at - span.start) / (span.end - span.start)))
-  const filled = Math.round(share * 5)
-  return `${'▰'.repeat(filled)}${'▱'.repeat(5 - filled)} ~${Math.round(share * 100)} % · ${name}${more}`
+  const items: RunItem[] = [
+    ...agents.map(row => ({ label: row.label, startedAt: row.startedAt, state: row.state, canTakeEstimate: false })),
+    ...background.map(run => ({ label: run, startedAt: seen[run] ?? at, state: 'running' as const, canTakeEstimate: !subagents.includes(run) })),
+    ...foreground.map(run => ({ label: run.words, startedAt: run.startedAt, state: 'running' as const, canTakeEstimate: false })),
+  ].sort((a, b) => a.startedAt - b.startedAt)
+  if (items.length > 0) return runRows(items, at, { since: t.taskSince, queued: t.runQueued, waiting: t.runWaiting, more: t.runsMore })
+  const ended = await endedRunText($, t, at)
+  return ended === null ? [] : [{ text: ended, wantsEstimate: false }]
 }
 
-function foregroundRowText(
-  t: ReturnType<typeof strings>,
-  run: { words: string; startedAt: number },
-  at: number,
-  others: number,
-): string {
-  const name = run.words.length > 90 ? `${run.words.slice(0, 89)}…` : run.words
-  const more = others > 0 ? t.runsMore(others) : ''
-  const span = runSpan(run.words, run.startedAt)
-  if (span === null) return `⧗ ${name} · ${t.taskSince(minutesBetween(run.startedAt, at) ?? 0)}${more}`
-  const share = Math.min(1, Math.max(0, (at - span.start) / (span.end - span.start)))
-  const filled = Math.round(share * 5)
-  return `${'▰'.repeat(filled)}${'▱'.repeat(5 - filled)} ~${Math.round(share * 100)} % · ${name}${more}`
+// A subagent of the main conversation starts (0.13.0): its row from the Agent call on, by the call's id.
+async function noteAgentStart($: EngineInterface, input: Record<string, unknown>): Promise<string | null> {
+  const description = typeof input.description === 'string' ? input.description.trim() : ''
+  if (description === '') return null
+  const at = await $.clock.now()
+  const id = typeof input.tool_use_id === 'string' && input.tool_use_id !== '' ? input.tool_use_id : `agent-${at}-${++agentCallCount}`
+  const type = typeof input.subagent_type === 'string' ? input.subagent_type : undefined
+  const row: AgentRow = { id, agentId: null, description, label: agentLabel(description, type), startedAt: at, state: 'running', isForeground: true }
+  await oneAtATime(() => update($, agentRows, rows => [...rows.filter(r => r.id !== id), row]))
+  // Its state once it has had a moment to start (queued, or held).
+  $.clock.after(2_000, () => void refreshAgentStates($, true).catch(() => undefined))
+  return id
+}
+
+// The Agent call has answered: a subagent sent to the background keeps its row under its own id until its loop ends;
+// one Claude waited for has ended, done, or stopped where the call failed. A refused call never ran, and a teammate
+// or a cloud session is no row of the mod's.
+function settleAgentCall($: EngineInterface, id: string, result: unknown): Promise<void> {
+  return oneAtATime(async () => {
+    const row = (await read($, agentRows)).find(r => r.id === id)
+    if (row === undefined) return
+    const answer = result as { result?: unknown; isError?: boolean; deny?: unknown } | null
+    const out = (answer?.result ?? {}) as { status?: unknown; agentId?: unknown }
+    const agentId = out.agentId
+    if (out.status === 'async_launched' && typeof agentId === 'string') {
+      await update($, agentRows, rows => rows.map(r => (r.id === id ? { ...r, agentId, isForeground: false } : r)))
+      return
+    }
+    await update($, agentRows, rows => rows.filter(r => r.id !== id))
+    if (answer === null || answer.deny !== undefined) return
+    if (out.status === 'teammate_spawned' || out.status === 'remote_launched') return
+    await noteRowEnded($, row, answer.isError !== true)
+  })
+}
+
+// A subagent's row ended: "✓ … fertig" or "✗ … abgebrochen" for ten seconds, once no other run is in flight.
+async function noteRowEnded($: EngineInterface, row: AgentRow, isDone: boolean): Promise<void> {
+  const at = await $.clock.now()
+  await update($, runsEnded, before => ({
+    ...Object.fromEntries(Object.entries(before).filter(([, run]) => at - run.at <= TASKS_DONE_SHOWN_MS)),
+    [row.label]: { at, isDone, seenAt: row.startedAt },
+  }))
+  $.clock.after(TASKS_DONE_SHOWN_MS + 500, () => void tick($).catch(() => undefined))
+}
+
+// The subagents' states as $.agent.list() tells them (0.13.0): queued, held, running; an Agent call in the foreground
+// learns its subagent's id where exactly one listed agent of the main loop has its description. At most every 10 s.
+async function refreshAgentStates($: EngineInterface, isForced = false): Promise<void> {
+  const at = await $.clock.now()
+  if (!isForced && at - agentStatesReadAt < AGENT_STATES_REREAD_MS) return
+  if ((await read($, agentRows)).length === 0) return
+  agentStatesReadAt = at
+  let agents: { id: string; description: string; status: string; teammateId?: string; parentId?: string }[] = []
+  try {
+    agents = await $.agent.list()
+  } catch {
+    return
+  }
+  await oneAtATime(async () => {
+    const rows = await read($, agentRows)
+    const taken = new Set(rows.map(r => r.agentId).filter(agentId => agentId !== null))
+    const refreshed = rows.map(row => {
+      let agentId = row.agentId
+      if (agentId === null) {
+        const same = agents.filter(a => a.parentId === undefined && a.teammateId === undefined && !taken.has(a.id) && a.description.trim() === row.description)
+        const sameRows = rows.filter(r => r.agentId === null && r.description === row.description)
+        if (same.length === 1 && sameRows.length === 1) agentId = same[0]?.id ?? null
+      }
+      const agent = agentId === null ? undefined : agents.find(a => a.id === agentId)
+      const where = agent === undefined ? null : agentStateOf(agent.status)
+      // An end is told by the loop's turn.complete or the call's answer; here only the state in flight.
+      return { ...row, agentId, state: where === null || where.isEnded ? row.state : where.state }
+    })
+    await update($, agentRows, () => refreshed)
+  })
 }
 
 // The run that ended last, for ten seconds once none is in flight (the person, 2026-11-25): "100 %" where it had a span
@@ -552,7 +620,8 @@ function noteAgentEnded($: EngineInterface, agentId: string): Promise<void> {
 
 async function settleAgentRun($: EngineInterface, agentId: string): Promise<void> {
   const runs = await read($, backgroundRuns)
-  if (runs.length === 0) return
+  const row = (await read($, agentRows)).find(r => r.agentId === agentId)
+  if (runs.length === 0 && row === undefined) return
   let agents: { id: string; description: string; status: string; teammateId?: string }[] = []
   try {
     agents = await $.agent.list()
@@ -562,9 +631,17 @@ async function settleAgentRun($: EngineInterface, agentId: string): Promise<void
   const agent = agents.find(entry => entry.id === agentId)
   // A teammate's turn ends and it waits for the next message: not an end.
   if (agent === undefined || agent.teammateId !== undefined) return
+  const isDone = agent.status !== 'failed' && agent.status !== 'killed'
+  // Its own row (0.13.0): it goes, and its end shows; the description among the background runs goes with it.
+  if (row !== undefined) {
+    await update($, agentRows, rows => rows.filter(r => r.id !== row.id))
+    await update($, backgroundRuns, list => list.filter(run => run !== row.description))
+    await noteRowEnded($, row, isDone)
+    return
+  }
   const words = agent.description.trim()
   if (words === '' || !runs.some(run => run === words || run.includes(words) || words.includes(run))) return
-  await dropEndedRuns($, [{ words, isDone: agent.status !== 'failed' && agent.status !== 'killed' }])
+  await dropEndedRuns($, [{ words, isDone }])
 }
 
 async function dropEndedRuns($: EngineInterface, ended: { words: string; isDone: boolean }[]): Promise<void> {
@@ -2465,7 +2542,8 @@ export const register: Register = (on, options) => {
   foreignWatch = null
   nearPlanWatch = null
   isLooking = false
-  lastRowWantsEstimate = false
+  agentCallCount = 0
+  agentStatesReadAt = 0
   runsChain = Promise.resolve()
   isBandCollapsed = false
   thresholdReadAt = 0
@@ -2610,9 +2688,16 @@ export const register: Register = (on, options) => {
     try {
       const runs = runsInFlight(e.background_tasks)
       const agents = runsInFlight((e.background_tasks ?? []).filter(task => task.type === 'subagent' || task.type === 'agent'))
+      const ids = new Set((e.background_tasks ?? []).map(task => (task as { id?: unknown }).id).filter(id => typeof id === 'string'))
       await oneAtATime(async () => {
         await update($, agentRuns, () => agents)
         await update($, backgroundRuns, () => runs)
+        // The subagents' rows (0.13.0): one in the background stays while the stop lists it, by its id or its
+        // description, so one whose end went unseen goes now; one Claude waited for is over, as the turn is (should
+        // a reload have cut its call short, its row would stand otherwise).
+        await update($, agentRows, rows =>
+          rows.filter(row => !row.isForeground && ((row.agentId !== null && ids.has(row.agentId)) || agents.includes(row.description))),
+        )
         await noteEstimatesSeen($, runs)
         // When each run was first seen, for the task row (local test).
         const seenNow = await $.clock.now()
@@ -2743,6 +2828,24 @@ export const register: Register = (on, options) => {
     }
     return result
   }).catch(($, e, next) => next(e))
+
+  // A subagent of the main conversation (0.13.0): a run row of its own from its Agent call on, by the call's id,
+  // whether Claude waits for it or it goes to the background. Only reads: the call runs as it would without the hook,
+  // and its answer or error goes on unchanged.
+  on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
+    const isMainCall = e.agentId === undefined && isShowingTasks
+    const rowId = isMainCall ? await noteAgentStart($, e as unknown as Record<string, unknown>).catch(() => null) : null
+    if (rowId === null) return next(e)
+    let result: Awaited<ReturnType<typeof next>>
+    try {
+      result = await next(e)
+    } catch (error) {
+      await settleAgentCall($, rowId, null).catch(() => undefined)
+      throw error
+    }
+    await settleAgentCall($, rowId, result).catch(() => undefined)
+    return result
+  })
 
   on('tool.call', { tool: 'mcp__cache-weather-and-pause-resume__pause_sessions' }, async ($, e) => {
     if (e.agentId !== undefined) return { result: 'Only the main conversation answers this; nothing changed.' }
@@ -3194,16 +3297,18 @@ export const register: Register = (on, options) => {
     }
     // Claude's task list (local test, option taskProgress): a small bar of signs, done of total, the task at work and
     // since when, or what comes next; once all are done, that for ten seconds.
-    // Two rows, each while it has something (the person, 2026-11-25): Claude's task list or plan as Claude keeps it, and
-    // the background run in flight (or the one that just ended) apart from it, as the two can tell different things.
-    lastRowWantsEstimate = false
+    // Each while it has something (the person, 2026-11-25): Claude's task list or plan as Claude keeps it, and apart
+    // from it the runs in flight (or the one that just ended), as the two can tell different things; up to three runs,
+    // one row each, and a row that counts the rest (0.13.0).
     const taskRow = isShowingTasks ? await taskRowText($, t, at) : null
-    const runRow = isShowingTasks ? await runRowText($, t, at) : null
-    // The "!": a run without an estimate, while Claude may ask (no pause, no plan), and not asked here before.
-    const hasEstimateButton =
-      lastRowWantsEstimate && phase === 'running' && !(await read($, questionsClosed)) && plan === null && !(await read($, estimateRuleAsked))
+    const runLines = isShowingTasks ? await runRowsText($, t, at) : []
+    // The "!": on the first run without an estimate, while Claude may ask (no pause, no plan), and not asked here before.
+    const canAskEstimate = phase === 'running' && !(await read($, questionsClosed)) && plan === null && !(await read($, estimateRuleAsked))
+    const estimateRow = canAskEstimate ? runLines.findIndex(line => line.wantsEstimate) : -1
     if (taskRow !== null) status.push({ key: 'tasks', text: taskRow, color: 'subtle' })
-    if (runRow !== null) status.push({ key: 'runs', text: runRow, color: 'subtle', hasEstimateButton })
+    runLines.forEach((line, index) => {
+      status.push({ key: index === 0 ? 'runs' : `runs-${index + 1}`, text: line.text, color: 'subtle', hasEstimateButton: index === estimateRow })
+    })
     // Usage windows from 80 % on, fullest first: yellow, red from 95 % (0.10.0).
     for (const { reading, tone } of usageToShow(await read($, usageWindows))) {
       status.push({
