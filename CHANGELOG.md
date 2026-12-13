@@ -2,6 +2,20 @@
 
 Versions from 0.9.0 on carry a git tag `v<version>`, except 0.12.2; earlier versions have none.
 
+## 0.13.0 — unreleased
+
+- **A status row after each compaction, auto-compact included.** For ten minutes after the main conversation
+  compacts, by the button, a typed `/compact` or on its own, a row says so with the context's count before and after
+  and the change (`Auto-compact: 367,412 → 41,230 tokens (−89 %)`), from the second one on with how many there were in
+  this session (`· 2 so far in this session`); `/clear` starts the count over. Where Claude Code gives no counts, the
+  row says only that it ran (`Compact done`). An auto-compact said nothing so far, and the counts stood only in the log
+  of a compaction you started. A subagent's compaction and one Claude Code skips show none.
+- **Fixed: what Claude is told after it cancels a shutdown.** The tool's answer said the sessions stay paused; since
+  0.11.0 the sessions the shutdown paused carry on, and only the one that asked for it, and any paused before, stay
+  paused.
+- **Correction to 0.12.0:** “a run shows at once as it starts” held for shell commands sent to the background; a
+  background subagent showed from Claude's next stop.
+
 ## 0.12.7 — 2026-12-06
 
 - **The Compact button says when a press would do nothing, and does nothing then.** While the main conversation

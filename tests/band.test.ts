@@ -6,6 +6,7 @@ import {
   cacheTone,
   cacheWriteRatio,
   chunkSummary,
+  compactionChange,
   compactionLines,
   hitRate,
   isWarmRead,
@@ -53,6 +54,20 @@ describe('the context forecast', () => {
     expect(turnsToCompact(158_000, 160_000, [10_000, 10_000, 10_000])).toBe(1)
     expect(turnsToCompact(170_000, 160_000, [10_000, 10_000, 10_000])).toBe(1)
     expect(turnsToCompact(null, 160_000, [10_000, 10_000, 10_000])).toBeNull()
+  })
+})
+
+// The status row after a compaction (0.13.0): the change in whole percent, none without both counts.
+describe('the last compaction', () => {
+  test('the change in percent of what the context held before; none where a count is missing or the first is none', async () => {
+    expect(compactionChange(150_000, 30_000)).toBe(-80)
+    expect(compactionChange(367_412, 41_230)).toBe(-89)
+    expect(compactionChange(100_000, 104_000)).toBe(4)
+    expect(compactionChange(100_000, 100_000)).toBe(0)
+    expect(compactionChange(null, 30_000)).toBeNull()
+    expect(compactionChange(150_000, null)).toBeNull()
+    expect(compactionChange(0, 30_000)).toBeNull()
+    expect(compactionChange(Number.NaN, 30_000)).toBeNull()
   })
 })
 

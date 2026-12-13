@@ -63,7 +63,7 @@ und die zeigt **Weiter**.
 | **Pause / Weiter** | Bittet Claude, die Sitzung zu pausieren, und setzt sie fort (unten). |
 | **Shutdown** | Pausiert wie **Pause**, die anderen Sitzungen mit, und fährt den Rechner dann nach 5 Minuten Countdown herunter (unten). Gedimmt, wo sich der Rechner nicht unbeaufsichtigt herunterfahren lässt; ein Klick sagt, was fehlt. |
 | **Cache-Balken** | Eine eigene Zeile unter der Leiste, über ihre ganze Breite, gefärbt wie die Cache-Restzeit: im Terminal eine Linie in der Mitte der Zeile, in der Desktop-App ein Balken von wenigen Pixeln Höhe. |
-| **Statuszeile** | Unter dem Balken, je Meldung eine Zeile und nur, solange es eine gibt, die dringendste zuerst: der Countdown des Shutdowns, die Pause in Vorbereitung mit den noch laufenden Tasks, wie lange die Sitzung pausiert ist (`Pausiert seit 12 min`), ein Nutzungsfenster ab 80 % (`5-h-Limit 84 % · neu um 15:00`, ab 95 % rot), wie viele Züge es ungefähr noch bis zum Auto-Compact sind, ab zehn (`Auto-Compact in ≈ 6 Zügen`, ab drei gelb; aus dem Median des Wachstums der letzten fünf Züge, sobald es drei gibt, und nur, wo die Sitzung ihre eigene Schwelle meldet), warum Keep-warm wartet, die Prüfung, auf die ein Klick auf Shutdown wartet. |
+| **Statuszeile** | Unter dem Balken, je Meldung eine Zeile und nur, solange es eine gibt, die dringendste zuerst: der Countdown des Shutdowns, die Pause in Vorbereitung mit den noch laufenden Tasks, wie lange die Sitzung pausiert ist (`Pausiert seit 12 min`), ein Nutzungsfenster ab 80 % (`5-h-Limit 84 % · neu um 15:00`, ab 95 % rot), wie viele Züge es ungefähr noch bis zum Auto-Compact sind, ab zehn (`Auto-Compact in ≈ 6 Zügen`, ab drei gelb; aus dem Median des Wachstums der letzten fünf Züge, sobald es drei gibt, und nur, wo die Sitzung ihre eigene Schwelle meldet), zehn Minuten nach jedem Compact der Hauptunterhaltung, Auto-Compact eingeschlossen, die Zahl des Kontexts davor und danach (`Auto-Compact: 367.412 → 41.230 Tokens (−89 %) · zum 2. Mal in dieser Sitzung`, die Zahl ab dem zweiten und seit dem Start oder `/clear`; `Compact gelaufen`, wo Claude Code keine Zahlen nennt), warum Keep-warm wartet, die Prüfung, auf die ein Klick auf Shutdown wartet. |
 
 **Eingeklappte Leiste** (ab Claude Code 2.1.330, ctrl+x ctrl+a oder `[-]`): Dann ist nichts von ihr zu sehen, also
 nennt die Statuszeile von Claude Code solange, was nicht untergehen darf: einen Shutdown im Countdown, im Warten oder
@@ -107,7 +107,8 @@ Im Terminal zeigt die Leiste schmale Zeichen statt Emoji: Terminals zählen die 
 zeichnet die Emoji.
 
 Nach `/compact` (oder dem Knopf) schreibt der Mod die Tokens vorher und nachher und die Zusammenfassung, mit der Claude
-weitermacht, als Log-Zeilen, die das Modell nicht liest.
+weitermacht, als Log-Zeilen, die das Modell nicht liest. Nach jedem Compact der Hauptunterhaltung, Auto-Compact
+eingeschlossen, sagt es die Statuszeile zehn Minuten lang (0.13.0).
 
 ## Der Pause-Knopf
 
@@ -540,10 +541,11 @@ läuft), `prompt.submit` (die Meldung eines
 Hintergrundlaufs, dass er endete, an ihrem Text), `classic.PostModelSwitch` (die
 Cache-Laufzeit, und ob das Modell wechselte), `classic.Notification` (eine Berechtigungsfrage wartet auf dich),
 `tool.call` sonst (wann ein Aufruf der Unterhaltung gelaufen ist, und wann eine Rückfrage an dich beantwortet ist),
-`turn.step` (Token-Zahlen, das genannte Modell, und wann eine Anfrage den Cache liest) und `session.measure` (Token-Zahlen und die
+`turn.step` (Token-Zahlen, das genannte Modell, und wann eine Anfrage den Cache liest) und `session.measure` (Token-Zahlen, das Fenster, bei dem die Sitzung verdichtet, und die
 Nutzungsfenster eines Abos),
-`turn.complete`, `session.end` und `session.compact`, nach dem er die Zusammenfassung als Log-Zeilen schreibt, die das
-Modell nicht liest. Der Hook auf `turn.step` läuft bei jeder Anfrage eines Zuges, auch der eines Subagenten, und
+`turn.complete`, `session.end` und `session.compact` (ob die Hauptunterhaltung verdichtet wurde, von selbst oder nicht,
+und die Zahlen davor und danach, für die Statuszeile; nach einem Compact, den du gestartet hast, schreibt er die
+Zusammenfassung als Log-Zeilen, die das Modell nicht liest). Der Hook auf `turn.step` läuft bei jeder Anfrage eines Zuges, auch der eines Subagenten, und
 handelt nur bei denen der Hauptunterhaltung: Er merkt sich, wann die Anfrage hinausgeht, und liest dann die Token-Zahlen
 und das Modell der Antwort. Er ändert nichts an der Anfrage oder an Claudes Antwort, reicht die Antwort Stück für Stück
 weiter, wie sie eintrifft, fügt keinen Tool-Aufruf hinzu und ändert keinen und trifft keine Berechtigungsentscheidung.
@@ -604,7 +606,7 @@ Wo eine Organisation Claude Code verwaltet, laufen die Hooks auf `classic.Sessio
 `classic.Notification`, `classic.PostModelSwitch`, `classic.UserPromptSubmit`, `classic.PermissionRequest` und `session.compact` nur für Plugins, die die Organisation in den
 verwalteten Einstellungen nennt. Eine selbst installierte Kopie sieht dann nie, dass Claude anhält: die Pause bleibt bei
 „Pause wird vorbereitet …“, solange Claude sie nicht über `pause_state` meldet, die Cache-Laufzeit wird nicht aus dem Transkript gelesen, nach `/compact` erscheint keine
-Zusammenfassung, Keep-warm zählt eine offene Berechtigungsfrage als Arbeit und frischt nach einem Compact oder
+Zusammenfassung und in der Statuszeile kein Compact, Keep-warm zählt eine offene Berechtigungsfrage als Arbeit und frischt nach einem Compact oder
 Modellwechsel weiter auf, bis eine Auffrischung den Cache kalt vorfindet, und eine Berechtigungsabfrage während einer
 Pause oder vor einem geplanten Shutdown wird nicht abgewiesen.
 

@@ -2448,6 +2448,63 @@ describe('keep-warm', () => {
     await ui.unmount()
   })
 
+  // The last compaction in the status row (0.13.0): ten minutes after each one of the main conversation, an
+  // auto-compact too; a subagent's, a precompute and a skipped one leave it as it is; /clear starts the count over.
+  const COMPACTION_ROW = /^(Auto-)?Compact(: | gelaufen)/
+  test('after a compaction the status row says it for ten minutes, an auto-compact too, and counts them', SLOW, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: START })
+    disk(on)
+    engine(on)
+    forks(on)
+    let answer: Record<string, unknown> = { messages: SUMMARY, tokensBefore: 150_000, tokensAfter: 30_000 }
+    on('session.compact', () => answer as never)
+    on('session.end', ($, e) => ({ sessionId: e.sessionId }))
+    // A compaction by hand reads the context again afterwards.
+    on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200_000, percent: 15, tokens: 30_000 }, rateLimits: [] } }))
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await resumed($, 2 * MIN, '1h')
+    expect(await ui.find({ type: 'Text', text: COMPACTION_ROW })).toBeUndefined()
+    await $.session.compact({ trigger: 'auto', messages: SUMMARY } as never)
+    expect(await ui.find({ type: 'Text', text: /^Auto-Compact: 150\.000 → 30\.000 Tokens \(−80 %\)$/ })).toBeDefined()
+    // A subagent's compaction, a precompute and a skipped one change nothing here.
+    answer = { messages: SUMMARY, tokensBefore: 90_000, tokensAfter: 9_000 }
+    await $.session.compact({ trigger: 'auto', agentId: 'x1', messages: SUMMARY } as never)
+    await $.session.compact({ trigger: 'precompute', messages: SUMMARY } as never)
+    answer = { skip: 'Nicht genug Nachrichten' }
+    await $.session.compact({ trigger: 'manual', messages: SUMMARY } as never)
+    expect(await ui.find({ type: 'Text', text: /^Auto-Compact: 150\.000 → 30\.000 Tokens \(−80 %\)$/ })).toBeDefined()
+    // The next one gives no count after: it says that it ran, and that it is the second.
+    answer = { messages: SUMMARY }
+    await $.session.compact({ trigger: 'manual', messages: SUMMARY } as never)
+    expect(await ui.find({ type: 'Text', text: /^Compact gelaufen · zum 2\. Mal in dieser Sitzung$/ })).toBeDefined()
+    // Ten minutes on, the row goes.
+    await clock.advance(10 * MIN + 1_000)
+    expect(await ui.find({ type: 'Text', text: COMPACTION_ROW })).toBeUndefined()
+    // /clear starts a new conversation: the count starts over.
+    await $.session.end({ reason: 'clear', sessionId: 'before-clear', resume: { id: 'before-clear' } } as never)
+    answer = { messages: SUMMARY, tokensBefore: 150_000, tokensAfter: 30_000 }
+    await $.session.compact({ trigger: 'auto', messages: SUMMARY } as never)
+    expect(await ui.find({ type: 'Text', text: /^Auto-Compact: 150\.000 → 30\.000 Tokens \(−80 %\)$/ })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('in English the row reads „Auto-compact: … tokens“, in a terminal too, and counts from the second on', { ...EN, timeoutMs: 30_000 }, async ($, on) => {
+    mock.store(on)
+    mock.clock(on, { now: START })
+    disk(on)
+    engine(on)
+    forks(on)
+    on('session.compact', () => ({ messages: SUMMARY, tokensBefore: 367_412, tokensAfter: 41_230 }))
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    await resumed($, 2 * MIN, '1h')
+    await $.session.compact({ trigger: 'manual', messages: SUMMARY } as never)
+    expect(await ui.find({ type: 'Text', text: /^Compact: 367,412 → 41,230 tokens \(−89 %\)$/ })).toBeDefined()
+    await $.session.compact({ trigger: 'auto', messages: SUMMARY } as never)
+    expect(await ui.find({ type: 'Text', text: /^Auto-compact: 367,412 → 41,230 tokens \(−89 %\) · 2 so far in this session$/ })).toBeDefined()
+    await ui.unmount()
+  })
+
   // The status row (0.9.3): one row per message under the bar, the most pressing first, and none while there is
   // nothing to say; the toasts that only repeated a state are gone.
   test('the status row holds one row per message, and counts the pause up', SLOW, async ($, on) => {

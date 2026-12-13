@@ -61,7 +61,7 @@ any words (“let's stop here for today”): once paused, Claude tells the band,
 | **Pause / Resume** | Asks Claude to pause the session, and carries on (below). |
 | **Shutdown** | Pauses like **Pause**, the other sessions with it, then shuts the computer down after a 5-minute countdown (below). Dimmed where the computer cannot be shut down unattended; a press says what is missing. |
 | **Cache bar** | A line of its own below the band, over its width, coloured as the cache time: in a terminal a line in the middle of the row, in the desktop app a bar a few pixels high. |
-| **Status row** | Under the bar, one row per message and only while there is one, the most pressing first: the shutdown's countdown, the pause being prepared and the tasks still running, how long the session has been paused (`Paused for 12 min`), a usage window from 80 % on (`5-hour limit 84 % · resets at 15:00`, red from 95 %), about how many turns are left until auto-compact from ten on (`Auto-compact in about 6 turns`, yellow from three; from the median growth of the last five turns, once there are three, and only where the session reports its own threshold), why keep-warm waits, the shutdown check a press waits for. |
+| **Status row** | Under the bar, one row per message and only while there is one, the most pressing first: the shutdown's countdown, the pause being prepared and the tasks still running, how long the session has been paused (`Paused for 12 min`), a usage window from 80 % on (`5-hour limit 84 % · resets at 15:00`, red from 95 %), about how many turns are left until auto-compact from ten on (`Auto-compact in about 6 turns`, yellow from three; from the median growth of the last five turns, once there are three, and only where the session reports its own threshold), for ten minutes after each compaction of the main conversation, auto-compact included, the context's count before and after (`Auto-compact: 367,412 → 41,230 tokens (−89 %) · 2 so far in this session`, the count from the second on and since the start or `/clear`; `Compact done` where Claude Code gives no counts), why keep-warm waits, the shutdown check a press waits for. |
 
 **Collapsed band** (Claude Code 2.1.330 on, ctrl+x ctrl+a or `[-]`): nothing of it is on screen, so meanwhile the
 status line says what must not go unseen: a shutdown counting down, waited for or planned (“Shutdown in 42 s · expand
@@ -102,7 +102,8 @@ A terminal gets narrow signs instead of emoji: terminals count an emoji's width 
 Claude Code two), and the band would keep leftovers of an earlier frame. The desktop app draws the emoji.
 
 After `/compact` (or the button) the mod writes the token count before and after and the summary Claude carries on
-with as log lines, which the model does not read.
+with as log lines, which the model does not read. After any compaction of the main conversation, auto-compact
+included, the status row says so for ten minutes (0.13.0).
 
 ## The pause button
 
@@ -514,8 +515,9 @@ task row, and on Bash and PowerShell for the run row (the description, or the co
 none, and whether the result says it runs in the background), `prompt.submit` (a background run's notice that it ended, by its text), `classic.PostModelSwitch` (the cache lifetime, and
 whether the model changed), `classic.Notification` (a permission prompt waits for you), `tool.call` otherwise (when a call of the
 conversation has run, and when a question to you is answered), `turn.step` (token counts, the model it names, and when a request reads
-the cache) and `session.measure` (token counts, and the usage windows of a subscription), `turn.complete`, `session.end`, and `session.compact`,
-after which it logs the summary as lines the model does not read. The `turn.step` hook runs on each request of a turn,
+the cache) and `session.measure` (token counts, the window the session compacts at, and the usage windows of a subscription), `turn.complete`, `session.end`, and `session.compact`
+(whether the main conversation compacted, on its own or not, and its counts before and after, for the status row;
+after one you started it logs the summary as lines the model does not read). The `turn.step` hook runs on each request of a turn,
 a subagent's too, and acts only on those of the main conversation: it notes when the request goes out, then reads the
 response's token counts and model. It changes nothing in the request or in Claude's reply, passes the reply on piece by
 piece as it streams, adds no tool call and changes none, and takes no permission decision. The `ui.render` hook draws the
@@ -572,7 +574,8 @@ Where an organization manages Claude Code, the hooks on `classic.SessionStart`, 
 `classic.Notification`, `classic.PostModelSwitch`, `classic.UserPromptSubmit`, `classic.PermissionRequest` and `session.compact` run only for plugins the organization lists in
 managed settings. A self-installed copy then never sees Claude stop, so the pause stays at “Preparing the pause …”
 unless Claude reports it through `pause_state`, the cache
-lifetime is not read off the transcript, no summary is logged after `/compact`, keep-warm counts an open
+lifetime is not read off the transcript, no summary is logged after `/compact` and no compaction shows in the status
+row, keep-warm counts an open
 permission prompt as work and goes on after a compaction or a switch of model until a refresh finds the cache cold,
 and a permission prompt during a pause or before a planned shutdown is not turned away.
 

@@ -517,6 +517,21 @@ export function turnsToCompact(used: number | null, threshold: number, growths: 
   return Math.max(1, Math.ceil((threshold - used) / typical))
 }
 
+// ── The last compaction (0.13.0) ────────────────────────────────────────────────────────────────────────────────
+
+/** The status row says the last compaction of the main conversation this long, an auto-compact too. */
+export const COMPACTION_SHOWN_MS = 10 * 60_000
+
+/**
+ * How much a compaction changed the context, in whole percent of what it held before (−89 for 89 % less). Null where
+ * a count is missing or the one before is none.
+ */
+export function compactionChange(countBefore: number | null, countAfter: number | null): number | null {
+  if (countBefore === null || countAfter === null || !Number.isFinite(countBefore) || !Number.isFinite(countAfter)) return null
+  if (countBefore <= 0) return null
+  return Math.round(((countAfter - countBefore) / countBefore) * 100)
+}
+
 // ── The buttons' icons in the desktop app (0.10.0) ───────────────────────────────────────────────────────────────
 
 /**

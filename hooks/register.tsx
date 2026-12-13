@@ -4,6 +4,7 @@ import type { ClassicResultOf, EngineInterface, Register, Timer } from 'claude-c
 import type {
   TaskEntry,
   CompactPhase,
+  CompactionSeen,
   ContextFill,
   KeepWarmNote,
   LiveSession,
@@ -20,12 +21,14 @@ import { langOf, modeWords, runtimeLocale, strings } from './i18n'
 import type { Lang } from './i18n'
 import {
   BUTTON_ICONS,
+  COMPACTION_SHOWN_MS,
   FALLBACK_THRESHOLD_PERCENT,
   FORECAST_SHOW_TURNS,
   FORECAST_WARN_TURNS,
   cacheReadRatio,
   cacheTone,
   cacheWriteRatio,
+  compactionChange,
   compactionLines,
   groupDigits,
   hitRate,
@@ -140,7 +143,7 @@ import {
 } from './shutdown'
 
 // Written at every load: which code a session runs, read off the state file on disk.
-const CODE_VERSION = '0.12.7'
+const CODE_VERSION = '0.13.0'
 
 const lastResponseAt = atom({ plugin: 'cache-weather-and-pause-resume', key: 'lastResponseAt' } as const, null)
 const ttl = atom({ plugin: 'cache-weather-and-pause-resume', key: 'ttl' } as const, null)
@@ -153,6 +156,11 @@ const now = atom({ plugin: 'cache-weather-and-pause-resume', key: 'now' } as con
 const transcriptPath = atom({ plugin: 'cache-weather-and-pause-resume', key: 'transcriptPath' } as const, null)
 // The Compact button's state (0.12.7): a press does something only in 'idle'.
 const compactPhase = atom({ plugin: 'cache-weather-and-pause-resume', key: 'compactPhase' } as const, 'idle' as CompactPhase)
+// The main conversation's compactions (0.13.0): how many since the start or /clear, and the last, for a status row.
+const compactions = atom(
+  { plugin: 'cache-weather-and-pause-resume', key: 'compactions' } as const,
+  { count: 0, last: null } as { count: number; last: CompactionSeen | null },
+)
 const pausePhase = atom({ plugin: 'cache-weather-and-pause-resume', key: 'pausePhase' } as const, 'running')
 const pauseRequestedAt = atom({ plugin: 'cache-weather-and-pause-resume', key: 'pauseRequestedAt' } as const, null)
 const pausedAt = atom({ plugin: 'cache-weather-and-pause-resume', key: 'pausedAt' } as const, null)
@@ -479,7 +487,7 @@ function foregroundRowText(
   return `${'▰'.repeat(filled)}${'▱'.repeat(5 - filled)} ~${Math.round(share * 100)} % · ${name}${more}`
 }
 
-// The run that ended last, for five minutes once none is in flight (the person, 2026-11-25): "100 %" where it had a span
+// The run that ended last, for ten seconds once none is in flight (the person, 2026-11-25): "100 %" where it had a span
 // by its words, else a tick; "stopped" for one that failed or was ended.
 async function endedRunText($: EngineInterface, t: ReturnType<typeof strings>, at: number): Promise<string | null> {
   // The one that ended last; on a tie the one noted last.
@@ -1468,7 +1476,7 @@ async function scheduleShutdown(
     const isOwnUnderWay = (await read($, requestRole)) === 'own' && (await read($, shutdownPhase)) !== 'idle'
     if (isOwnUnderWay || (request !== null && request.kind === 'shutdown' && isUnderWay(request))) {
       await cancelShutdownAnywhere($)
-      return 'Cancelled: the shutdown under way is off (the session that runs it stops it within seconds). The sessions stay paused until the person says "continue" or presses Resume. Tell the person.'
+      return 'Cancelled: the shutdown under way is off (the session that runs it stops it within seconds). The sessions it paused carry on; the session that asked for it, and any session paused before, stay paused until the person says "continue" or presses Resume there. Tell the person.'
     }
     return 'Nothing to cancel: no shutdown is planned or under way. Tell the person.'
   }
@@ -2675,7 +2683,9 @@ export const register: Register = (on, options) => {
   }).catch(($, e, next) => next(e))
 
   // Claude reports through the mod's own tool that it has paused the session, or picks the paused work back up. The
-  // call is answered here: nothing else runs, and the band and the state file are all it changes.
+  // call is answered here: nothing else runs. It changes the band, the state file and request.json: "paused" starts
+  // the wait and countdown of a shutdown asked for, "running" calls it off and has the sessions this pause took along
+  // carry on.
   on('tool.call', { tool: 'mcp__cache-weather-and-pause-resume__pause_state' }, async ($, e) => {
     if (e.agentId !== undefined) return { result: 'Only the main conversation reports the pause; nothing changed.' }
     const state = (e as { state?: unknown }).state
@@ -2780,9 +2790,10 @@ export const register: Register = (on, options) => {
     return result
   }).catch(($, e, next) => next(e))
 
-  // A permission prompt about to come up, in any mode (0.11.0): from the press of Pause or Shutdown until the pause is
-  // over (0.10.2, the person's rule), and before a planned shutdown, it is turned away with what to do instead, so no
-  // prompt waits for someone who is not there, a subagent's included: the subagent notes the step and can end its run.
+  // A permission prompt about to come up, in any mode (0.11.0): from the press of Pause, or once a shutdown is settled
+  // (not while Claude asks when), until the pause is over (0.10.2, the person's rule), and before a planned shutdown,
+  // it is turned away with what to do instead, so no prompt waits for someone who is not there, a subagent's included:
+  // the subagent notes the step and can end its run.
   // Claude notes it in the pause state and repeats it after "continue". The mod's own tools and questions to the person
   // go their own ways; an approval already on screen stays (a mod cannot take it back, and the status row asks the
   // person to answer it). It never allows anything. Since 0.12.3 this hook alone: an earlier deny at the permission
@@ -2805,9 +2816,10 @@ export const register: Register = (on, options) => {
     const result = await next(e)
     if (e.reason === 'clear') {
       await enterRunning($)
-      // A new conversation grows its own way: the forecast starts over.
+      // A new conversation grows its own way: the forecast starts over, and so does the count of compactions.
       await update($, turnGrowths, () => [])
       await update($, lastTurnContext, () => null)
+      await update($, compactions, () => ({ count: 0, last: null }))
     }
     try {
       await forgetHeartbeat($, e.sessionId)
@@ -2930,6 +2942,12 @@ export const register: Register = (on, options) => {
       await update($, keepWarmNote, () => 'compacted')
       const at = await $.clock.now()
       await update($, cacheGoneAt, () => at)
+      // The status row says it for ten minutes, an auto-compact too, with what it left (0.13.0); a redraw is asked
+      // for once that is over, as the band otherwise redraws once a minute.
+      const countBefore = result.tokensBefore ?? before ?? null
+      const countAfter = result.tokensAfter ?? null
+      await update($, compactions, seen => ({ count: seen.count + 1, last: { at, isAuto: e.trigger === 'auto', countBefore, countAfter } }))
+      $.clock.after(COMPACTION_SHOWN_MS + 500, () => void tick($).catch(() => undefined))
     }
     if (e.trigger !== 'manual' && e.trigger !== 'plugin') return result
 
@@ -3175,7 +3193,7 @@ export const register: Register = (on, options) => {
       status.push({ key: 'pause', text: `${t.pausedFor(minutesBetween(await read($, pausedAt), at) ?? 0)}${pauseFrom}` })
     }
     // Claude's task list (local test, option taskProgress): a small bar of signs, done of total, the task at work and
-    // since when, or what comes next; once all are done, that for five minutes.
+    // since when, or what comes next; once all are done, that for ten seconds.
     // Two rows, each while it has something (the person, 2026-11-25): Claude's task list or plan as Claude keeps it, and
     // the background run in flight (or the one that just ended) apart from it, as the two can tell different things.
     lastRowWantsEstimate = false
@@ -3201,6 +3219,17 @@ export const register: Register = (on, options) => {
       if (turns !== null && turns <= FORECAST_SHOW_TURNS) {
         status.push({ key: 'forecast', text: t.compactForecast(turns), color: turns <= FORECAST_WARN_TURNS ? 'warning' : 'subtle' })
       }
+    }
+    // The last compaction of the main conversation, for ten minutes, an auto-compact too (0.13.0).
+    const seenCompactions = await read($, compactions)
+    const lastCompaction = seenCompactions.last
+    if (lastCompaction !== null && at - lastCompaction.at <= COMPACTION_SHOWN_MS) {
+      const change = compactionChange(lastCompaction.countBefore, lastCompaction.countAfter)
+      const counts =
+        change === null
+          ? null
+          : { before: groupDigits(lastCompaction.countBefore, lang), after: groupDigits(lastCompaction.countAfter, lang), change }
+      status.push({ key: 'compacted', text: t.compactedRow(lastCompaction.isAuto, counts, seenCompactions.count), color: 'subtle' })
     }
     const withoutMod = await read($, sessionsWithoutMod)
     if (role === 'own' && withoutMod > 0) status.push({ key: 'without-mod', text: t.withoutMod(withoutMod), color: 'subtle' })

@@ -41,6 +41,12 @@ function span(seconds: number): string {
   return seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`
 }
 
+// A change in percent with its sign, the minus a true one: „−89 %“, „+4 %“, „±0 %“ (0.13.0).
+function signedPercent(change: number): string {
+  if (change < 0) return `−${-change} %`
+  return change > 0 ? `+${change} %` : '±0 %'
+}
+
 export type Strings = {
   cacheUnknown: string
   cacheNone: string
@@ -113,6 +119,11 @@ export type Strings = {
   modelSwitchLog: (to: string, amount: string, usd: number, pricing: string) => string
   /** About how many turns until auto-compact, as the status row says it. */
   compactForecast: (turns: number) => string
+  /**
+   * The last compaction, as the status row says it for ten minutes (0.13.0): an auto-compact or not, the counts before
+   * and after with the change in percent where they are known, and how many there were so far from the second on.
+   */
+  compactedRow: (isAuto: boolean, counts: { before: string; after: string; change: number } | null, count: number) => string
   /** Keep-warm's balance once the person is back: refreshes, their cost, the rebuild spared, the share saved. */
   keepWarmBalanceLog: (refreshes: number, amount: string, savedPercent: number) => string
   /** What keep-warm would have saved, where it was off and the cache lapsed (0.10.1). */
@@ -201,6 +212,10 @@ const DE: Omit<Strings, keyof ModeTexts> = {
   keepWarmSwitched: 'wartet auf die nächste Anfrage, denn nach dem Modellwechsel gibt es noch keinen Cache',
   keepWarmLimit: percent => `hält an, Kontingent bei ${percent} %`,
   compactForecast: n => (n <= 1 ? 'Auto-Compact wohl beim nächsten Zug' : `Auto-Compact in ≈ ${n} Zügen`),
+  compactedRow: (isAuto, counts, count) =>
+    `${isAuto ? 'Auto-Compact' : 'Compact'}${
+      counts === null ? ' gelaufen' : `: ${counts.before} → ${counts.after} Tokens (${signedPercent(counts.change)})`
+    }${count > 1 ? ` · zum ${count}. Mal in dieser Sitzung` : ''}`,
   sessions: 'Sitzungen',
   sessionsTitle: 'Sitzungen',
   sessionsNone: 'Noch keine Sitzung hat sich gemeldet; jede mit dem Mod meldet sich alle 15 Sekunden.',
@@ -295,6 +310,10 @@ const EN: Omit<Strings, keyof ModeTexts> = {
   keepWarmSwitched: 'waiting for the next request, as there is no cache yet after the model switch',
   keepWarmLimit: percent => `stopped, usage at ${percent} %`,
   compactForecast: n => (n <= 1 ? 'Auto-compact likely at the next turn' : `Auto-compact in about ${n} turns`),
+  compactedRow: (isAuto, counts, count) =>
+    `${isAuto ? 'Auto-compact' : 'Compact'}${
+      counts === null ? ' done' : `: ${counts.before} → ${counts.after} tokens (${signedPercent(counts.change)})`
+    }${count > 1 ? ` · ${count} so far in this session` : ''}`,
   sessions: 'Sessions',
   sessionsTitle: 'Sessions',
   sessionsNone: 'No session has reported yet; each one with the mod reports every 15 seconds.',

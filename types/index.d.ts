@@ -21,6 +21,12 @@ export type Threshold = { percent: number; isFallback: boolean }
  */
 export type CompactPhase = 'idle' | 'queued' | 'running' | 'fresh'
 
+/**
+ * A compaction of the main conversation as the status row tells it (0.13.0): when, whether Claude Code started it on
+ * its own (auto-compact), and the context's count before and after where they are known.
+ */
+export type CompactionSeen = { at: number; isAuto: boolean; countBefore: number | null; countAfter: number | null }
+
 /** Where the session stands: working, asked to pause and finishing up, or paused until „weitermachen“. */
 export type PausePhase = 'running' | 'pausing' | 'paused'
 
@@ -110,7 +116,6 @@ export type LiveSession = {
   cacheUntil?: number | null
   keepWarm?: boolean
   model?: string | null
-  /** The permission mode the classic hooks last reported (0.11.0): a hint, readable from outside. */
   /** The session's title, where Claude Code reported one (0.11.0). */
   title?: string | null
 }
@@ -158,6 +163,8 @@ declare module 'claude-code' {
       now: number
       transcriptPath: string | null
       compactPhase: CompactPhase
+      /** The main conversation's compactions since the session started or was cleared (0.13.0), and the last one. */
+      compactions: { count: number; last: CompactionSeen | null }
       pausePhase: PausePhase
       /** When the pause was asked for. */
       pauseRequestedAt: number | null
@@ -220,7 +227,6 @@ declare module 'claude-code' {
       shutdownCancelAsked: string | null
       /** The session's title as Claude Code last reported it (session start, each prompt); null where it reports none. */
       sessionTitle: string | null
-      /** The session's permission mode, from the classic hooks (0.11.0): whether an ask comes up as a prompt. */
       /** The model the main conversation's last request named: it sets what a cache read costs. */
       mainModel: string | null
       /** How many tokens the context grew by in each of the last turns that grew it (0.10.0, the forecast). */
