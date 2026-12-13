@@ -1,9 +1,7 @@
 # Roadmap
 
-What comes next, and in which line of versions:
-
-- **0.9.x** takes everything around the shutdown button, and bug fixes.
-- **0.10.0** is the next feature release: everything beyond that.
+What comes next. The sections for 0.9.x to 0.11.0 stay below as a record of what they brought (ticked) and what is
+still open (unticked); later releases are in the [CHANGELOG](CHANGELOG.md).
 
 Every item is planned in detail before it is built, so its shape can still change; there are no dates. Ideas and
 votes are welcome as [issues](https://github.com/DarthSonic/cache-weather-and-pause-resume/issues/new/choose).
@@ -13,7 +11,8 @@ votes are welcome as [issues](https://github.com/DarthSonic/cache-weather-and-pa
 - [x] **0.9.1: the shutdown button after `/clear`.** It could stay dimmed for good, saying it was still checking; now
   a press checks again.
 - [x] **0.9.2: a state file sessions cannot overwrite (fix).** Each write is looked at again a moment later and made
-  again where another session's write took it back; a file caught half-written is read again, not written over. Keys
+  again where another session's write took it back; a file caught half-written is read again, up to four times, before
+  it is written anew. Keys
   no code reads any more (`isCollapsed`, `keepAliveSessions`) go. (The plan was a file per session; the mod API can
   write files but not delete them, so they would have piled up for good.)
 - [x] **0.9.3: a status row.** Under the bar, one row per message and only while there is one: the shutdown's
@@ -37,7 +36,7 @@ votes are welcome as [issues](https://github.com/DarthSonic/cache-weather-and-pa
 
 The CI matrix came with 0.10.0; the macOS test waits for a report.
 
-## 0.10.0 — Next features
+## 0.10.0 — Usage, forecast and the sessions overview
 
 - [x] **Usage limits.** The 5-hour and 7-day windows in the status row from 80 % on, with the time they reset; red
   from 95 %. Keep-warm stops from 90 % and goes on once the window starts over. A session on an API key shows none.

@@ -1,5 +1,7 @@
 # Changelog
 
+Versions from 0.9.0 on carry a git tag `v<version>`, except 0.12.2; earlier versions have none.
+
 ## 0.12.7 — 2026-12-06
 
 - **The Compact button says when a press would do nothing, and does nothing then.** While the main conversation

@@ -35,10 +35,11 @@ runs out, and how full the context is, with a **Compact** button and an overview
    the summary Claude carries on with.
 4. **Keep the cache warm through a long run or a break.** Claude waits for a build that takes 70 minutes, or you are
    in a meeting. **Keep-warm**, on by default, refreshes the cache shortly before it runs out, so the next request
-   reads the conversation from the cache instead of writing all of it again.
-5. **Leave for the night.** Press **Shutdown**: Claude asks right away about anything long still running, then pauses
-   as with **Pause**, the other sessions with it; once all are paused, the band counts down 5 minutes and shuts the
-   computer down.
+   reads the conversation from the cache instead of writing all of it again: while Claude works, and without input
+   for 8 hours with the 1-hour cache, 45 minutes with the 5-minute one ([below](#keep-warm)).
+5. **Leave for the night.** Press **Shutdown**: Claude first asks when. For as soon as possible, it asks right away
+   about anything long still running, then pauses as with **Pause**, the other sessions with it; once all are paused,
+   the band counts down 5 minutes and shuts the computer down.
 
 You can also type: “pause” pauses, “continue” resumes (in German “pausieren” and „weitermachen“). Or ask Claude in
 any words (“let's stop here for today”): once paused, Claude tells the band, which then shows **Resume**.
@@ -70,8 +71,8 @@ the band to cancel”), or the pause (“Paused for 12 min · expand the band to
 plan), a row under the bar shows how many tasks are done, the one at work and since when (`▰▰▱▱▱ 2/5 done · Writing
 tests · for 4 min`), and `5/5 done` for ten seconds once all are; it follows the list as Claude keeps it. A row of its
 own shows the background run in flight: `⧗ Test suite · for 12 min`, or, where the run's description says how long it
-takes, a bar estimating how far it is (`▰▰▰▱▱ ~63 % · Test suite (~44 min, done ~11:31)`); a run that ended shows so
-for ten seconds, and the next one in flight takes its place. It is redrawn every minute.
+takes, a bar estimating how far it is (`▰▰▰▱▱ ~63 % · Test suite (~44 min, done ~11:31)`); a run that ended shows as
+done or stopped for ten seconds, and the next one in flight takes its place. It is redrawn every minute.
 
 > [!TIP]
 > **Progress for background runs.** Claude does not write how long a run takes by itself. Add this line to your
@@ -82,10 +83,12 @@ for ten seconds, and the next one in flight takes its place. It is redrawn every
 > - Every background run (run_in_background, Monitor, a background agent) gives its estimated length and the time it will be done in its `description`, e.g. "Test suite (~20 min, done ~14:35)".
 > ```
 >
-> Or press the **!** at the start of the task row: Claude asks you where the line should go, or whether at all.
+> Or press the **!** at the start of the run row. It stands beside a background run without an estimate (not a
+> subagent) while no pause or planned shutdown is on, until the question has been asked in this folder or a run there
+> carried an estimate: Claude asks you where the line should go, or whether at all.
 
 In the desktop app each button is a one-colour icon with its word: ⇲ Compact, ⧉ Sessions, ⏸ Pause, ▶ Resume,
-⏻ Shutdown (⏾ Standby, ❄ Hibernate), ✕ Cancel, in a row of their own over the readings. A terminal shows the words
+⏻ Shutdown (⏾ Sleep, ❄ Hibernate), ✕ Cancel, in a row of their own over the readings. A terminal shows the words
 alone, in the readings' row.
 
 Shortly before the cache runs out, its time and bar turn red; once it has expired, the hit rate and the context are
@@ -106,7 +109,7 @@ with as log lines, which the model does not read.
 | State | Band | What happens |
 | --- | --- | --- |
 | working | `Pause` | A press hands Claude the pause request. |
-| pause being prepared | `Resume`; status row `⏳ Preparing the pause … · 2 tasks still running` | Claude lets running work finish, asks about long tasks and saves the state. **Resume**, or typing “continue”, calls the request off. |
+| pause being prepared | `Resume`; status row `⏳ Preparing the pause … · 2 tasks still running` (`❚❚` in a terminal) | Claude lets running work finish, asks about long tasks and saves the state. **Resume**, or typing “continue”, calls the request off. |
 | paused | `Resume`; status row `Paused for 12 min` | Claude waits. A press sends “continue”, exactly as if you had typed it. |
 
 ![The band while paused, in the desktop app: Resume (highlighted) between Sessions and Shutdown; under the cache bar the status row “Paused for 7 min”](docs/band-paused.png)
@@ -133,7 +136,8 @@ The request Claude gets (full text in [`hooks/pause.ts`](hooks/pause.ts)):
 On “continue” Claude is told to carry on from the saved state and restart what was stopped for the pause. A message
 written during the pause is answered without picking the paused work back up.
 
-**Approvals.** From the press of **Pause** or **Shutdown** until the pause is over, no new approval comes up: a step
+**Approvals.** From the press of **Pause**, or once a shutdown is settled (as soon as possible or at a time; not yet
+while Claude asks you when), until the pause is over, no new approval comes up: a step
 that would ask for your permission waits for “continue”, in every permission mode. In **Auto** Claude Code's own
 check settles most steps itself, so fewer of them wait. The mod turns away every permission prompt that does come up,
 in any mode, as it comes up (in the desktop app it may flash for an instant). The request tells Claude so, and a call that asks anyway is
@@ -165,16 +169,19 @@ How the mod tracks the state:
    the other sessions at work (below), and asks nothing after that.
 2. The status row shows “Preparing the shutdown …” and the tasks still running; **Cancel** stands in the button row.
 3. Once this session and the others are paused, the status row counts down 5 minutes (“Shutdown in 4:47”, **Cancel** above), then the mod runs the
-   system's command and logs a line. Pressed while the session is already paused, it counts down at once. As the
-   countdown starts, a notification goes out through your terminal's notification channel (below).
+   system's command and logs a line. If the session is already paused, only the other sessions are waited for, once
+   Claude has asked you about the runs of those at work, if there are any. As the countdown starts, a notification
+   goes out through your terminal's notification channel (below).
 
-Picking the work back up (**Resume**, “continue”, or Claude through `pause_state`) cancels a shutdown that was asked
-for; the pause itself is kept as always.
+Picking the work back up (**Resume**, “continue”, or Claude through `pause_state`) ends the pause and calls off a
+shutdown that was asked for. **Cancel** calls off the shutdown alone: this session's pause stays as it is, and the
+sessions the shutdown paused carry on (see [Other sessions](#other-sessions)).
 
 **At a time (0.11.0).** Answer the question with a time (“02:30”) or a while (“in 2 hours”), or tell Claude in your own
 words (“shut the computer down at 02:30, the download needs until then”): Claude passes it to the mod's tool
 `schedule_shutdown`, and every band shows “Shutdown planned for 02:30” with **Cancel** in the button's place (a while
-falls on the next full minute: “in 4 minutes” at 00:23:50 is 00:28; under a minute it is as soon as possible). Once the plan has fired, that **Cancel** calls off
+falls on the next full minute: “in 4 minutes” at 00:23:50 is 00:28; under a minute it is as soon as possible). A time
+or while that does not read as one, or lies more than a day ahead, plans nothing, and Claude is told to ask you again. Once the plan has fired, that **Cancel** calls off
 the shutdown under way. Claude
 tells you that work still running then can delay it by a few minutes; it never comes earlier. Should the option
 `shutdownMode` change before then, the computer does what it says at the time.
@@ -189,10 +196,13 @@ tells you that work still running then can delay it by a few minutes; it never c
   before until a few minutes after, every session looks every second instead of every 15, so the plan fires on the
   second and every band counts the countdown down with it. Once all are
   paused, the band counts down one minute (nobody is there to cancel), then runs the command. After the restart each
-  session shows **Resume**.
+  session shows **Resume**. Should the answer at hand then say the computer cannot shut down unattended (checked
+  anew where there is none for the current mode or the last check failed, as under **What it needs**), a line in the
+  log says what is missing, and no session pauses.
 - **The plan is kept in the state file:** it outlives a restart of the app, and should the session that planned it be
-  closed, another session with the mod fires it. With none running at the time (the computer was off or asleep), it
-  lapses with a line at the next start.
+  closed, another session with the mod fires it. With none running at the time (the computer was off or asleep), a
+  session that runs within ten minutes after it fires it then; later, it lapses, with a line in the session that
+  finds it.
 - **Claude's own command to power the computer off is turned away:** a shell command for it (`shutdown /s`,
   `Stop-Computer`, `systemctl poweroff`, `pmset sleepnow` and the like, also inside `powershell -Command` or
   `bash -c`) gets the tool to use instead, so the sessions pause first. The check reads the command as written; a
@@ -201,7 +211,9 @@ tells you that work still running then can delay it by a few minutes; it never c
   hibernation, Claude tells you to change the option.
 
 **What it needs.** The button is dimmed until the computer can be shut down with nobody at the keyboard; a press then
-says what is missing. The mod checks at each session start, and again at a press that finds no answer:
+says what is missing. The mod checks at each session start, and again when a shutdown is asked for (a press,
+Claude's call of `schedule_shutdown`, a plan's time) and no answer for the current mode is at hand, or the last
+check failed:
 
 | System | Check | Command | Where it is missing |
 | --- | --- | --- | --- |
@@ -211,16 +223,16 @@ says what is missing. The mod checks at each session start, and again at a press
 
 **Standby or hibernation instead.** With the option `shutdownMode` the button puts the computer to sleep
 (`sleep`) or into hibernation (`hibernate`) instead of shutting it down; the button, the status row and the
-notification are named after it (“Standby in 4:47”). Nothing is closed: the other programs and the Claude sessions
+notification are named after it (“Sleep in 4:47”). Nothing is closed: the other programs and the Claude sessions
 are there again when the computer wakes, still paused until you press **Resume**. Each mode is checked at session
 start like the shutdown:
 
 | Mode | System | Check | Command |
 | --- | --- | --- | --- |
-| `sleep` | Windows | `powercfg /a` lists standby (S3 or S0) as available | Windows PowerShell with the system's own `SetSuspendState('Suspend')` |
+| `sleep` | Windows | `whoami /priv` as above, and `powercfg /a` lists standby (S3 or S0) as available | Windows PowerShell with the system's own `SetSuspendState('Suspend')` |
 | `sleep` | Linux | `loginctl can-suspend` answers `yes` | `systemctl suspend` |
 | `sleep` | macOS (not yet tested on a Mac) | `pmset` is there | `pmset sleepnow` |
-| `hibernate` | Windows | `reg query …\Control\Power /v HibernateEnabled` reads 1 (turn it on as administrator with `powercfg /hibernate on`) | `shutdown /h` |
+| `hibernate` | Windows | `whoami /priv` as above, and `reg query …\Control\Power /v HibernateEnabled` reads 1 (turn it on as administrator with `powercfg /hibernate on`) | `shutdown /h` |
 | `hibernate` | Linux | `loginctl can-hibernate` answers `yes` | `systemctl hibernate` |
 
 On macOS hibernation is a setting of `pmset`, not a command: the button there offers standby or shutdown.
@@ -240,7 +252,8 @@ button have, on Windows). Reports are welcome as an issue.
 
 The band knows the other Claude Code sessions on the computer that run the mod: each writes a sign of life into the
 state file every 15 seconds (its folder, its pause, how long Claude has been working there, its background runs by
-description, and for the overview its context against its threshold, when its cache lapses, keep-warm and its model).
+description, where a run has none by its command's first line (up to 60 characters) until Claude next stops and by
+its kind after, and for the overview its context against its threshold, when its cache lapses, keep-warm and its model).
 
 **The overview.** The **Sessions** button (⧉ in the desktop app) opens a pane with each of them, this session first:
 its state (working for 12 min, paused for 3 min, idle, waiting for an approval), `Ctx 42 % / 97 %`, the cache time
@@ -258,8 +271,9 @@ shows; pausing and shutting down across sessions go through the band, as below.
   away until the pause is over: what Claude still wants to ask waits for “continue”.
 - The other sessions take the request up within 15 seconds. One with no run, no prompt being worked on and no dialog
   open counts as paused at once and shows **Resume**, without a prompt. One at work gets the pause with no question to
-  ask (“ask the person nothing now”), its runs ended or let finish as you answered; its status row says where the pause
-  came from (`Paused for 3 min · from repo-a`).
+  ask (“ask them nothing now and show no dialog”), its runs ended or let finish as you answered; its status row says
+  where the pause came from (`Paused for 3 min · from repo-a`: the other session's title where it has one, else its
+  folder).
 - The shutdown waits for the sessions still at work (`Shutdown waits for 1 session: repo-b`): for runs you chose to
   wait for without limit, for a session that never took the request up 15 minutes at most, and not at all for one whose
   sign of life stopped. Then it counts down 5 minutes.
@@ -282,7 +296,8 @@ read costs a tenth of it or less. With **Keep-warm** checked the mod refreshes t
 - **When:** a minute before the end of a 5-minute cache, five minutes before the end of a 1-hour cache.
 - **How:** one question over the conversation as its last request sent it (`$.model.fork`, through the session's own
   client and login). The API reads all of it from the cache, which keeps the cache for another full lifetime. The
-  question is fixed text (“reply with OK”, in [`hooks/register.tsx`](hooks/register.tsx)); it may call no tool, and
+  question is fixed text, in English whatever the language (“… Reply with OK and nothing else.”, in
+  [`hooks/register.tsx`](hooks/register.tsx)); it may call no tool, and
   question and answer stay out of the conversation. Each refresh writes a dim line: the tokens read from the cache, the
   tokens of the reply, and what going on now would save.
 - **What it saves:** each refresh's line ends with what going on now would save against building the cache again,
@@ -299,23 +314,27 @@ read costs a tenth of it or less. With **Keep-warm** checked the mod refreshes t
   Claude Opus 5.5 a twentieth, on Claude Fable 5.1 and Mythos 5.1 a fortieth (a model the mod does not know at a
   tenth, which rather understates the saving); a write at 1.25 times (5-minute cache) or twice (1-hour cache); the
   reply at five times.
-- **While Claude works** (a long run, a subagent, a pause being requested): for as long as it takes.
+- **While Claude works** (its turn runs, with a long run or a subagent in it, or a pause is being requested): for as
+  long as it takes. A background run that goes on after the turn has ended counts as idle.
 - **While the session is idle or paused, or Claude waits for you** (a permission prompt, a question): for 8 hours with the 1-hour cache (option `keepWarmHours`, 1 to 18), for 45 minutes with the 5-minute one,
   counted from the last request or input. Then the status row says “Keep-warm: stopped after 8 h without input”, and a line explains
   why: a forgotten session should not keep spending. Your next message builds the cache again and keep-warm takes
   over again.
-- **When a refresh finds the cache already gone** (the machine slept, say), keep-warm waits for the next request
-  rather than build it afresh, and says so.
+- **When the cache is gone before its refresh** (the machine slept, say), keep-warm sends none and waits for the next
+  request rather than build it afresh; the band shows the cache expired. Should a refresh come back without reading
+  the cache after all, keep-warm waits the same way, and the status row says so (“Keep-warm: the cache had already
+  expired”).
 - **After `/compact` or a switch to another model** there is nothing to keep warm: the conversation, or the model, has
   no cache yet, and the next request writes the new one. The band shows the cache expired at once, and keep-warm says
   why it waits (“Keep-warm: waiting for the next request, as there is no cache yet after the compaction”, or “… after
   the model switch”). Where a switch forfeits a cache that
   was still warm, a line says what writing it again costs: the tokens and Claude Code's own estimate (“Model switched
   to claude-sonnet-5-5: … writes 180,000 tokens to the cache again, ≈ $0.72 (list price)”).
-- **When the usage runs short:** with a subscription, once the 5-hour or the 7-day window stands at 90 % or more,
-  keep-warm refreshes nothing (“Keep-warm: stopped, usage at 92 %”), so it does not spend the last of it, and goes on
-  by itself once the window starts over. The status row shows each window from 80 % on, with the time it resets; a
-  session on an API key has no windows and shows none.
+- **When the usage runs short:** once a usage window Claude Code reports stands at 90 % or more (the 5-hour or 7-day
+  window of a subscription, or a gateway's spend limit), keep-warm refreshes nothing (“Keep-warm: stopped, usage at
+  92 %”), so it does not spend the last of it, and goes on by itself once the window starts over. The status row shows
+  each window from 80 % on, with the time it resets where Claude Code gives one; a session that reports no window,
+  such as one on an API key, shows none.
 - **Only answered requests count:** one that failed read nothing from the cache and starts nothing over.
 - **On by default, then your switch alone:** a new session starts with keep-warm checked (with the option `keepWarm`
   set to `off`, unchecked). The mod never checks or unchecks it; your choice holds for this session: a restart or a
@@ -356,12 +375,12 @@ A mod installed at the user scope from a terminal also loads in the Claude deskt
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `language` | `auto` | `de` or `en` for the band, the toasts and the texts Claude gets. `auto` follows `LC_ALL` / `LC_MESSAGES` / `LANG`, then the system locale (on Windows, where `LANG` is usually unset). |
+| `language` | `auto` | `de` or `en` for the band, the toasts and the requests and notes Claude gets; the mod's tool descriptions, keep-warm's question and the tools' own answers (but for a pause or shutdown request, the list of other sessions or a help line they hand on) are English in either. `auto` follows `LC_ALL` / `LC_MESSAGES` / `LANG`, then the system locale (on Windows, where `LANG` is usually unset). |
 | `askAboveMinutes` | `5` | From which remaining time of a running task Claude asks at a pause. |
 | `keepWarm` | `on` | Whether a new session starts with keep-warm checked; `off` starts it unchecked. |
 | `keepWarmHours` | `8` | How long keep-warm goes on with the 1-hour cache in a session nobody works in: 1 to 18 hours. Up to 18 a refresh costs less than building the cache again (a tenth of the input price or less, on Opus 5.5 a twentieth, against twice); about 16 keeps it warm overnight. The 5-minute cache keeps 45 minutes. |
 | `notifications` | `on` | A notification as the shutdown countdown starts; `off` sends none. |
-| `taskProgress` | `on` | The task rows: Claude's task list or plan, and the background run in flight; `off` shows neither and reads no task or run. |
+| `taskProgress` | `on` | The task rows: Claude's task list or plan, and the background run in flight; `off` shows neither and reads no task list or plan; the background runs the Stop hook reports are still read, for the pause and the other sessions. |
 | `shutdownMode` | `shutdown` | What the shutdown button does: `shutdown`, `sleep` (standby) or `hibernate`; the button is named after it. |
 
 Set them with `/plugin configure cache-weather-and-pause-resume@darthsonic`, or in `~/.claude/settings.json`:
@@ -405,43 +424,50 @@ the shutdown button (below). What it hands Claude enters the conversation like a
 | What | When | Exactly |
 | --- | --- | --- |
 | a prompt in your name | you press **Pause** while Claude is idle | the pause request: fixed text from [`hooks/pause.ts`](hooks/pause.ts), with your `askAboveMinutes` |
-| the same, with a note | you press **Shutdown** | the pause request and a fixed note that the computer goes off afterwards |
-| a prompt in your name | you press **Resume** | “continue” (in German „weitermachen“) |
+| the same, with a note, as a tool's answer | Claude calls `schedule_shutdown` for as soon as possible while the session runs | the pause request and a fixed note that the computer goes off afterwards |
+| a prompt in your name | you press **Resume**; in a session another one paused while it was at work, also when that pause ends there or its shutdown is cancelled | “continue” (in German „weitermachen“) |
 | a row in the conversation | you press **Pause** while Claude works, or **Resume** | the pause request; a fixed note that the pause is over, with its length in minutes |
 | a note added to your prompt | a pause is requested or on, or you type “pause” or “continue” | a fixed note (the request, “the session is paused”, “the pause is over”); the text you typed is never changed, and no prompt is held back |
 | the slash command `/compact` | you press **Compact** while Claude works, or in the desktop app | queued like a typed `/compact`; otherwise the button compacts through the session's own compaction call |
 | the Stop hook's answer | Claude stops before it read the pause request | Claude goes on once, with the pause request as the reason |
-| a list in the pause or shutdown request | you press **Pause** or **Shutdown** while other sessions are at work | each one's short id and folder, how long Claude has been working there and the descriptions of its background runs, from their signs of life; then the question to ask you and the tool to pass the answer on |
+| a list in the pause or shutdown request | you press **Pause**, or Claude calls `schedule_shutdown` for as soon as possible, while other sessions are at work | each one's short id and folder, how long Claude has been working there, its background runs as its sign of life names them and whether it waits for an approval or answer, from their signs of life; then the question to ask you and the tool to pass the answer on |
 | a prompt or a row in your name | another session's pause (where you answered that all pause) or shutdown reaches a session at work | the pause from another session: fixed text from [`hooks/sessions.ts`](hooks/sessions.ts), naming that session's folder and whether the runs end or finish; ask nothing now |
-| a tool Claude can call, `pause_sessions` | Claude passes on your answer about the other sessions | listed with a fixed description; a call writes the answer into the request and changes nothing else |
+| a tool Claude can call, `pause_sessions` | Claude passes on your answer about the other sessions | listed with a fixed description; a call writes the answer into `request.json`, turns question dialogs away until the pause is over and, with this session paused already, starts the shutdown's wait for the others |
 | a dialog turned away | a question dialog once the pause's question is answered, or in a session paused from another | refused with fixed text: keep the question for “continue” |
-| an approval turned away | a step of the main conversation that would ask for your approval, from the press of **Pause** or **Shutdown** until the pause is over (or in a session paused from another) | refused with fixed text from [`hooks/sessions.ts`](hooks/sessions.ts): do not run it, note it in the pause state and repeat it after “continue” |
-| a tool Claude can call, `pause_state` | Claude has paused the session, or picks the paused work back up | listed for Claude with a fixed description (in [`hooks/pause.ts`](hooks/pause.ts)); a call changes only the band's pause state and the state file, is answered by the mod and runs nothing else |
+| an approval turned away | a step that would ask for your approval, a subagent's too, from the press of **Pause**, or once a shutdown is settled, until the pause is over (or in a session paused from another) | refused with fixed text from [`hooks/sessions.ts`](hooks/sessions.ts): do not run it, note it in the pause state and repeat it after “continue” |
+| a tool Claude can call, `pause_state` | Claude has paused the session, or picks the paused work back up | listed for Claude with a fixed description (in [`hooks/pause.ts`](hooks/pause.ts)); a call sets the band's pause state, the state file and `request.json`, and the mod answers it itself; `paused` starts the wait and countdown of a shutdown asked for, `running` calls such a shutdown off and has the sessions this pause took along carry on |
 | a prompt in your name | you press **Shutdown** | the question when: fixed text from [`hooks/sessions.ts`](hooks/sessions.ts) |
 | a prompt in your name | you press the **!** in the run row | the question where a line for estimates should go: fixed text from [`hooks/sessions.ts`](hooks/sessions.ts) with the line to add, ask first, commit nothing |
 | a tool Claude can call, `schedule_shutdown` | you answered when, or asked in words to shut down, sleep or hibernate | listed with a fixed description (in [`hooks/sessions.ts`](hooks/sessions.ts)); now: the pause and shutdown as above; at a time: a plan in the state file, the answer fixed text |
 | a note to a session at work, a note added to your prompt | a shutdown is planned | fixed text: the time, start only what finishes before it, ask nothing, save the state; half an hour before, a reminder; at the time, the pause |
+| a note to a session at work, a note added to your prompt | a planned shutdown is cancelled | fixed text from [`hooks/sessions.ts`](hooks/sessions.ts): questions and approvals work again, carry on as usual |
 | a question or an approval turned away | from the plan until its time, in every session | refused with fixed text: keep it for after the restart and note it |
 | a shell command turned away | Claude runs a command that powers the computer off, sends it to sleep or hibernates it | refused with fixed text: use `schedule_shutdown` |
 | a question beside the conversation | **Keep-warm** is checked and the cache is about to run out | a model request over the conversation as its last request sent it, through the session's own client: fixed text asking for “OK”, no tools; the answer is discarded and stays out of the conversation |
 
-No file content, transcript text or setting goes into these texts; the list of other sessions names their folders and the descriptions of their background runs. Keep-warm's request carries the conversation the
+No file content or transcript text goes into these texts, and of your settings only the value of `askAboveMinutes`;
+`language` and `shutdownMode` choose among the fixed texts. The texts about other sessions name their folders (a
+plan's note, the folder of the session that planned it) and their background runs as their signs of life name them
+([Other sessions](#other-sessions)). Keep-warm's request carries the conversation the
 session sends with every request anyway, to the same API.
 
 **Files.** The mod writes two files, `~/.claude/cache-weather-and-pause-resume/state.json` and, for a pause or
 shutdown across sessions, `request.json` beside it (below), and no other: no settings, instructions, hooks or build
-files. It reads those, the session's transcript when it is at most 3.5 MiB (for the cache lifetime and the time of the
-last response), and the file names and times — not the contents — in `~/.claude/projects/*/`, to drop the pauses of
-deleted sessions and, during a shutdown, to count the sessions at work without the mod. The paths start with your
-home folder, read from `USERPROFILE` or `HOME`, so they are not fixed text in the code; the rest of each path is.
+files. It also hands Claude Code the version it runs to keep (`$.store.set`). It reads those files, the session's
+transcript when it is at most 3.5 MiB (for the cache lifetime and the time of the last response), and the file names
+and times — not the contents — in `~/.claude/projects/*/`, to drop the pauses of deleted sessions and, during a
+shutdown, to count the sessions at work without the mod. It asks whether its two files exist and, on Linux and
+macOS, whether the programs below do at their paths (`$.fs.exists`). The paths start with your home folder, read from `USERPROFILE` or `HOME`, so they are not fixed text in the code; the rest of each path is.
 
-**Programs.** At each session start (and at a press of **Shutdown** that finds no answer) it checks whether the
-shutdown button can work, with commands that only read: on Windows `whoami /priv`, for standby `powercfg /a`, for
-hibernation `reg query HKLM\SYSTEM\CurrentControlSet\Control\Power /v HibernateEnabled`; elsewhere `uname -s`, then
+**Programs.** At each session start, and when a shutdown is asked for with no answer for the current mode at hand (as
+under **What it needs**), it checks whether the shutdown button can work, with commands that only read: on Windows
+`whoami /priv`, for standby also `powercfg /a`, for hibernation also
+`reg query HKLM\SYSTEM\CurrentControlSet\Control\Power /v HibernateEnabled`; elsewhere `uname -s`, then
 `loginctl can-power-off` (Linux) and `sudo -n -l shutdown`, which asks for no password and runs nothing, for standby
-or hibernation `loginctl can-suspend` or `can-hibernate` (Linux). Only once you pressed the button (or a planned time
-came), the sessions are paused and the countdown has run out (5 minutes, one minute for a planned shutdown) does it
-run the one command for your system and the option `shutdownMode`:
+or hibernation `loginctl can-suspend` or `can-hibernate` (Linux). Only after Claude called `schedule_shutdown` (on
+your answer to the button's question, or on your own words), once its time has come, the sessions are paused and the
+countdown has run out (5 minutes, one minute for a planned shutdown) does it run the one command for your system and
+the option `shutdownMode`:
 
 | System | `shutdown` | `sleep` | `hibernate` |
 | --- | --- | --- | --- |
@@ -450,9 +476,11 @@ run the one command for your system and the option `shutdownMode`:
 | macOS | `sudo -n shutdown -h now` | `pmset sleepnow` | (none) |
 
 It starts no other program, and each one by its full path in the system's own folders (`%SystemRoot%\System32` on
-Windows, read from the environment variable `SystemRoot`, so that path is not fixed text in the code; `/usr/bin` or
-`/bin` elsewhere) with that folder as the working folder: a program of the same name in the session's folder or on
-your PATH is never run. **Nothing the mod reads goes to a program:** every argument is the fixed text above, written
+Windows, Windows PowerShell from `WindowsPowerShell\v1.0` in it, read from the environment variable `SystemRoot`, so
+that path is not fixed text in the code; `/usr/bin` or `/bin` elsewhere), on Windows with the program's own folder as
+the working folder, elsewhere with `/`: a program of the same name in the session's folder or on your PATH is not run in its
+place. Only `sudo` is given a program by name, `shutdown`, and finds it by its own rules (`secure_path` where the
+sudoers file sets one). **Nothing the mod reads goes to a program:** every argument is the fixed text above, written
 in [`hooks/shutdown.ts`](hooks/shutdown.ts) and [`hooks/register.tsx`](hooks/register.tsx); no file content,
 transcript text, prompt or setting reaches a command line. A program's output is read only for its answer (whether
 the button can work), and the first line of an error is shown in the band and its log, nowhere else.
@@ -467,19 +495,26 @@ countdown starts. The mod starts no program for it; the option `notifications` t
 `LANG` (the language), `OS` (whether it runs on Windows) and `SystemRoot` (where Windows' own programs are). It reads no Claude Code settings and no credentials; the
 usage windows come from Claude Code itself, as its status line shows them, and no request of the mod's asks for them.
 
-**Hooks.** The `prompt.submit` and `classic.Stop` hooks act as in the table above, and `tool.call` answers the mod's
-own tools, turns a question dialog away during a pause or before a planned shutdown, and turns away a shell command
-that powers the computer off; `classic.PermissionRequest` turns away a permission prompt during a pause or before a
+**Hooks.** `session.start` reads the language, takes the pause, keep-warm and the cache lifetime last seen from the
+state file, starts the band's timers and the sign of life, registers the mod's three tools, notes the version it runs
+(`$.store.set` and the state file), runs the checks above, measures the context and reads the transcript.
+`classic.SessionStart`, which comes again at every new start of the session (resume, `/compact`, `/clear`), takes the
+transcript path, the session's id and title and the time since the last response, takes this session's pause and
+keep-warm from the state file, starts the timers, registers the tools, runs the checks and, ten seconds on, drops what
+the state file holds of deleted sessions. The
+`prompt.submit` and `classic.Stop` hooks act as in the table above, `turn.start` hands over the note that a planned
+shutdown is cancelled, and `tool.call` answers the mod's own tools, turns a question dialog away where the table
+says, and turns away a shell command that powers the computer off; `classic.PermissionRequest` turns away a permission prompt during a pause or before a
 planned shutdown, a subagent's too; it changes no other answer and allows nothing. Every other
 hook only reads and passes its event
-on unchanged: `classic.UserPromptSubmit` (the session's title), `classic.SessionStart` (transcript path, session id, its title, time since the last response),
+on unchanged: `classic.UserPromptSubmit` (the session's title),
 `classic.Stop` (transcript path, running background tasks and which are subagents), `tool.call` on the task tools
 (`TaskCreate`, `TaskUpdate`, `TaskList`, `TodoWrite`) and the desktop app's plan (`mcp__ccd_turn__update_plan`) for the
-task row, and on Bash and PowerShell for the run row (the description, and whether the result says it runs in the
-background), `prompt.submit` (a background run's notice that it ended, by its text), `classic.PostModelSwitch` (the cache lifetime, and
+task row, and on Bash and PowerShell for the run row (the description, or the command's first line where there is
+none, and whether the result says it runs in the background), `prompt.submit` (a background run's notice that it ended, by its text), `classic.PostModelSwitch` (the cache lifetime, and
 whether the model changed), `classic.Notification` (a permission prompt waits for you), `tool.call` otherwise (when a call of the
 conversation has run, and when a question to you is answered), `turn.step` (token counts, the model it names, and when a request reads
-the cache) and `session.measure` (token counts, and the usage windows of a subscription), `turn.start`, `turn.complete`, `session.end`, and `session.compact`,
+the cache) and `session.measure` (token counts, and the usage windows of a subscription), `turn.complete`, `session.end`, and `session.compact`,
 after which it logs the summary as lines the model does not read. The `turn.step` hook runs on each request of a turn,
 a subagent's too, and acts only on those of the main conversation: it notes when the request goes out, then reads the
 response's token counts and model. It changes nothing in the request or in Claude's reply, passes the reply on piece by
@@ -487,12 +522,30 @@ piece as it streams, adds no tool call and changes none, and takes no permission
 band, the sessions overview and stacks the bands of other mods beneath it; `ui.press` opens the overview when you
 press **Sessions**.
 
+### Check it yourself
+
+You can list what the mod hooks and calls yourself. Clone the repository and validate it:
+
+```
+git clone https://github.com/DarthSonic/cache-weather-and-pause-resume
+claude plugin validate --strict cache-weather-and-pause-resume
+```
+
+The report lists the hooks the mod registers, the calls it makes through Claude Code's mod API (such as
+`$.process.run`, `$.fs.write`, `$.prompt.submit` and `$.model.fork`), the environment variables it reads and the
+session state it keeps. Its note “Hosts not declared” is expected: the mod opens no connection itself and declares no
+hosts; keep-warm's refreshes go through the session's own client (`$.model.fork`). To run its tests:
+`claude plugin test cache-weather-and-pause-resume`.
+
 ## State file
 
 `~/.claude/cache-weather-and-pause-resume/state.json` holds the paused sessions and the sessions where you switched keep-warm on or
 off (by session id), the cache lifetime last seen and the version last loaded. It keeps at most the 20
 latest of each, and ten seconds after a session starts it drops what it holds of deleted sessions (no transcript left
-under `~/.claude/projects/`); when in doubt it drops nothing. Only the mod reads the file — it never reaches the model and costs no tokens.
+under `~/.claude/projects/`); when in doubt it drops nothing. It also notes, by working folder, when the **!** question
+was asked there or a run there carried an estimate (`estimateRuleAsked`, `estimateSeen`), so the **!** does not come
+back there; these entries are kept without such a limit. Only the mod reads the file. The model never sees it whole;
+what reaches Claude of it is what the table above names.
 
 It also holds each session's sign of life (`liveSessions`, see [Other sessions](#other-sessions)): written every 15
 seconds, taken out when the session ends, forgotten an hour after its last one; with its folder, pause, running work,
@@ -503,7 +556,8 @@ and a **Cancel** pressed in another session's band marks the shutdown it calls o
 
 Every session writes the file, each by reading it, changing it and writing it whole. So that two writing at the same
 moment lose nothing, a write is looked at again a quarter of a second later and made again where another session's
-write took its change back; a file caught half-written is read again, not written over.
+write took its change back; a file caught half-written is read again, up to four times 150 ms apart. Should it still
+not read then, the session writes it anew from its own change alone, and whatever else it held is lost.
 
 ## Requirements
 
@@ -511,12 +565,13 @@ The mod works without it, but with far fewer interruptions in the permission mod
 a planned shutdown it turns away every permission prompt, and in Auto Claude Code's own check settles most steps
 itself, so fewer of them wait.
 
-Claude Code with mods (function-hook plugins), early access, checked with **2.1.317** (desktop app) and **2.1.332** (CLI). The mod API
-moves between releases; the CI runs validation and the tests against a pinned version.
+Claude Code with mods (function-hook plugins), early access, checked with **2.1.317** (desktop app) and **2.1.346** (CLI). The mod API
+moves between releases; the CI runs validation and the tests against a pinned version (**2.1.332**).
 
 Where an organization manages Claude Code, the hooks on `classic.SessionStart`, `classic.Stop`,
 `classic.Notification`, `classic.PostModelSwitch`, `classic.UserPromptSubmit`, `classic.PermissionRequest` and `session.compact` run only for plugins the organization lists in
-managed settings. A self-installed copy then never sees Claude stop, so the pause stays at “Preparing the pause …”, the cache
+managed settings. A self-installed copy then never sees Claude stop, so the pause stays at “Preparing the pause …”
+unless Claude reports it through `pause_state`, the cache
 lifetime is not read off the transcript, no summary is logged after `/compact`, keep-warm counts an open
 permission prompt as work and goes on after a compaction or a switch of model until a refresh finds the cache cold,
 and a permission prompt during a pause or before a planned shutdown is not turned away.
@@ -530,12 +585,12 @@ computer (**Work locally**) uses what is installed there and should load the mod
 ## Development
 
 ```
-claude plugin validate .
+claude plugin validate --strict .
 claude plugin test .
 ```
 
-The tests (`tests/`) run in Claude Code's own test kit on the terminal and desktop surfaces and pin the language, so
-they do not depend on the machine's locale. A change reaches your own sessions after a version bump in
+The tests (`tests/`) run in Claude Code's own test kit on the terminal and desktop surfaces and pin the language or
+accept both, so they do not depend on the machine's locale. A change reaches your own sessions after a version bump in
 `.claude-plugin/plugin.json`, `claude plugin update cache-weather-and-pause-resume@darthsonic` and a new session.
 
 How to try a change from a clone and open a pull request: [CONTRIBUTING.md](CONTRIBUTING.md).
