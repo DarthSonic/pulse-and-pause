@@ -1751,7 +1751,10 @@ describe('pause and shutdown across sessions', () => {
     expect(await ui.find({ type: 'Text', text: /^Shutdown in \d+ s · aus repo-b$/ })).toBeDefined()
     // On the person's word Claude does the same (0.11.0).
     const SCHEDULE_TOOL = 'mcp__cache-weather-and-pause-resume__schedule_shutdown'
-    expect(JSON.stringify(await $.tool.call({ tool: SCHEDULE_TOOL, when: 'cancel' } as never))).toContain('Cancelled: the shutdown under way is off')
+    const cancelAnswer = JSON.stringify(await $.tool.call({ tool: SCHEDULE_TOOL, when: 'cancel' } as never))
+    expect(cancelAnswer).toContain('Cancelled: the shutdown under way is off')
+    // What Claude passes on (0.13.0): the sessions the shutdown paused carry on, not "the sessions stay paused".
+    expect(cancelAnswer).toContain('The sessions it paused carry on; the session that asked for it, and any session paused before, stay paused')
     expect(state(files).shutdownCancel).toMatchObject({ requestId: 'b2-1' })
     // Asked: the countdown and the button leave this band; the session that runs it cancels at its next look.
     expect(await ui.find({ key: 'shutdown-cancel' })).toBeUndefined()

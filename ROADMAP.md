@@ -66,7 +66,7 @@ The CI matrix came with 0.10.0; the macOS test waits for a report.
 - [x] **A status row after each compaction**, auto-compact included: for ten minutes, the context's count before and
   after and how many there were in this session.
 - [x] **Run rows for subagents**: a subagent Claude waits for, and several at once each in a row of its own, with its
-  state. Workflow runs stay out: the mod API lists none of their agents.
+  state. A workflow's agents get no rows of their own: `$.agent.list()` lists none of them.
 
 ## Docs and reach
 

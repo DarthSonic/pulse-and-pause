@@ -1865,7 +1865,8 @@ async function cancelShutdown($: EngineInterface, isQuiet: boolean): Promise<voi
   await update($, shutdownPhase, () => 'idle')
   await update($, shutdownAt, () => null)
   await update($, waitingSessions, () => [])
-  // The other sessions keep their pauses; the shutdown is off for all of them.
+  // The shutdown is off for all sessions. Called off by the person, the sessions it paused carry on (followRequest
+  // reads isCalledOff); cancelled quietly by the mod (after waking, a failed check) they keep their pauses.
   await changeOwnRequest($, r =>
     r.kind === 'shutdown' && (r.state === 'open' || r.state === 'decided' || r.state === 'countdown')
       ? { ...r, state: 'cancelled', ...(isQuiet ? {} : { isCalledOff: true }) }

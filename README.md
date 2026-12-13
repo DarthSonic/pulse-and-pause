@@ -61,7 +61,7 @@ any words (“let's stop here for today”): once paused, Claude tells the band,
 | **Pause / Resume** | Asks Claude to pause the session, and carries on (below). |
 | **Shutdown** | Pauses like **Pause**, the other sessions with it, then shuts the computer down after a 5-minute countdown (below). Dimmed where the computer cannot be shut down unattended; a press says what is missing. |
 | **Cache bar** | A line of its own below the band, over its width, coloured as the cache time: in a terminal a line in the middle of the row, in the desktop app a bar a few pixels high. |
-| **Status row** | Under the bar, one row per message and only while there is one, the most pressing first: the shutdown's countdown, the pause being prepared and the tasks still running, how long the session has been paused (`Paused for 12 min`), a usage window from 80 % on (`5-hour limit 84 % · resets at 15:00`, red from 95 %), about how many turns are left until auto-compact from ten on (`Auto-compact in about 6 turns`, yellow from three; from the median growth of the last five turns, once there are three, and only where the session reports its own threshold), for ten minutes after each compaction of the main conversation, auto-compact included, the context's count before and after (`Auto-compact: 367,412 → 41,230 tokens (−89 %) · 2 so far in this session`, the count from the second on and since the start or `/clear`; `Compact done` where Claude Code gives no counts), why keep-warm waits, the shutdown check a press waits for. |
+| **Status row** | Under the bar, one row per message and only while there is one, the most pressing first: the shutdown's countdown, the pause being prepared and the tasks still running, how long the session has been paused (`Paused for 12 min`), a usage window from 80 % on (`5-hour limit 84 % · resets at 15:00`, red from 95 %), about how many turns are left until auto-compact from ten on (`Auto-compact in about 6 turns`, yellow from three; from the median growth of the last five turns, once there are three, and only where the session reports its own threshold), for ten minutes after each compaction of the main conversation, auto-compact included, the context's count before and after (`Auto-compact: 367,412 → 41,230 tokens (−89 %) · 2 so far in this session`, the count from the second on, since the session started or was resumed, or since `/clear`; `Compact done` (`Auto-compact done`) where a count is not known), why keep-warm waits, the shutdown check a press waits for. |
 
 **Collapsed band** (Claude Code 2.1.330 on, ctrl+x ctrl+a or `[-]`): nothing of it is on screen, so meanwhile the
 status line says what must not go unseen: a shutdown counting down, waited for or planned (“Shutdown in 42 s · expand
@@ -70,13 +70,15 @@ the band to cancel”), or the pause (“Paused for 12 min · expand the band to
 **Task rows** (option `taskProgress`): while Claude works through a task list (its task tools, or the desktop app's
 plan), a row under the bar shows how many tasks are done, the one at work and since when (`▰▰▱▱▱ 2/5 done · Writing
 tests · for 4 min`), and `5/5 done` for ten seconds once all are; it follows the list as Claude keeps it. Apart from it,
-the runs in flight have a row each, up to three, in the order they started, and one more row counts the rest
+the runs in flight have a row each, up to three, in the order the mod saw them start, and one more row counts the rest
 (`+2 more runs`): the background runs, a foreground command once it has run ten seconds, and from 0.13.0 each subagent
 of the main conversation from its Agent call on, whether Claude waits for it or it runs in the background, named by
-its type where the call gives one (`⧗ Explore: Find the API calls · for 3 min`). A row reads `⧗ Test suite · for 12 min`,
-or, where the run's description says how long it takes, a bar estimating how far it is (`▰▰▰▱▱ ~63 % · Test suite
-(~44 min, done ~11:31)`); a subagent not started yet reads `⋯ … · queued`, one held on its own background work or an
-approval `⧗ … · waiting`. Once none is in flight, the one that ended last shows as done or stopped for ten seconds.
+its type where the call gives one other than `general-purpose` (`⧗ Explore: Find the API calls · for 3 min`). A row
+reads `⧗ Test suite · for 12 min`, or, where the run's description says how long it takes, a bar estimating how far it
+is (`▰▰▰▱▱ ~63 % · Test suite (~44 min, done ~11:31)`). A subagent's state is read two seconds after its call and then
+about once a minute: one not started yet reads `⋯ … · queued`, one held on its own background work or a plan's
+approval, or idle between turns, `⧗ … · waiting`. Once none is in flight, the background run or subagent that ended
+last shows as done or stopped for ten seconds.
 The rows are redrawn every minute, and when the mod sees a run start or end.
 
 > [!TIP]
@@ -88,7 +90,7 @@ The rows are redrawn every minute, and when the mod sees a run start or end.
 > - Every background run (run_in_background, Monitor, a background agent) gives its estimated length and the time it will be done in its `description`, e.g. "Test suite (~20 min, done ~14:35)".
 > ```
 >
-> Or press the **!** at the start of the run row. It stands beside a background run without an estimate (not a
+> Or press the **!** at the start of a run row. It stands beside the first background run without an estimate (not a
 > subagent) while no pause or planned shutdown is on, until the question has been asked in this folder or a run there
 > carried an estimate: Claude asks you where the line should go, or whether at all.
 
@@ -443,7 +445,7 @@ the shutdown button (below). What it hands Claude enters the conversation like a
 | an approval turned away | a step that would ask for your approval, a subagent's too, from the press of **Pause**, or once a shutdown is settled, until the pause is over (or in a session paused from another) | refused with fixed text from [`hooks/sessions.ts`](hooks/sessions.ts): do not run it, note it in the pause state and repeat it after “continue” |
 | a tool Claude can call, `pause_state` | Claude has paused the session, or picks the paused work back up | listed for Claude with a fixed description (in [`hooks/pause.ts`](hooks/pause.ts)); a call sets the band's pause state, the state file and `request.json`, and the mod answers it itself; `paused` starts the wait and countdown of a shutdown asked for, `running` calls such a shutdown off and has the sessions this pause took along carry on |
 | a prompt in your name | you press **Shutdown** | the question when: fixed text from [`hooks/sessions.ts`](hooks/sessions.ts) |
-| a prompt in your name | you press the **!** in the run row | the question where a line for estimates should go: fixed text from [`hooks/sessions.ts`](hooks/sessions.ts) with the line to add, ask first, commit nothing |
+| a prompt in your name | you press the **!** in a run row | the question where a line for estimates should go: fixed text from [`hooks/sessions.ts`](hooks/sessions.ts) with the line to add, ask first, commit nothing |
 | a tool Claude can call, `schedule_shutdown` | you answered when, or asked in words to shut down, sleep or hibernate | listed with a fixed description (in [`hooks/sessions.ts`](hooks/sessions.ts)); now: the pause and shutdown as above; at a time: a plan in the state file, the answer fixed text |
 | a note to a session at work, a note added to your prompt | a shutdown is planned | fixed text: the time, start only what finishes before it, ask nothing, save the state; half an hour before, a reminder; at the time, the pause |
 | a note to a session at work, a note added to your prompt | a planned shutdown is cancelled | fixed text from [`hooks/sessions.ts`](hooks/sessions.ts): questions and approvals work again, carry on as usual |
@@ -516,7 +518,7 @@ hook only reads and passes its event
 on unchanged: `classic.UserPromptSubmit` (the session's title),
 `classic.Stop` (transcript path, running background tasks and which are subagents), `tool.call` on the task tools
 (`TaskCreate`, `TaskUpdate`, `TaskList`, `TodoWrite`) and the desktop app's plan (`mcp__ccd_turn__update_plan`) for the
-task row, and on Bash and PowerShell for the run row (the description, or the command's first line where there is
+task row, and on Bash and PowerShell for the run rows (the description, or the command's first line where there is
 none, and whether the result says it runs in the background), on `Agent` for the run rows (0.13.0: the description and
 type, whether Claude waits for the subagent or it runs in the background, and the subagent's id the answer names; the
 mod reads the subagents' states with `$.agent.list()`), `prompt.submit` (a background run's notice that it ended, by its text), `classic.PostModelSwitch` (the cache lifetime, and

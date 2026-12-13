@@ -63,7 +63,7 @@ und die zeigt **Weiter**.
 | **Pause / Weiter** | Bittet Claude, die Sitzung zu pausieren, und setzt sie fort (unten). |
 | **Shutdown** | Pausiert wie **Pause**, die anderen Sitzungen mit, und fährt den Rechner dann nach 5 Minuten Countdown herunter (unten). Gedimmt, wo sich der Rechner nicht unbeaufsichtigt herunterfahren lässt; ein Klick sagt, was fehlt. |
 | **Cache-Balken** | Eine eigene Zeile unter der Leiste, über ihre ganze Breite, gefärbt wie die Cache-Restzeit: im Terminal eine Linie in der Mitte der Zeile, in der Desktop-App ein Balken von wenigen Pixeln Höhe. |
-| **Statuszeile** | Unter dem Balken, je Meldung eine Zeile und nur, solange es eine gibt, die dringendste zuerst: der Countdown des Shutdowns, die Pause in Vorbereitung mit den noch laufenden Tasks, wie lange die Sitzung pausiert ist (`Pausiert seit 12 min`), ein Nutzungsfenster ab 80 % (`5-h-Limit 84 % · neu um 15:00`, ab 95 % rot), wie viele Züge es ungefähr noch bis zum Auto-Compact sind, ab zehn (`Auto-Compact in ≈ 6 Zügen`, ab drei gelb; aus dem Median des Wachstums der letzten fünf Züge, sobald es drei gibt, und nur, wo die Sitzung ihre eigene Schwelle meldet), zehn Minuten nach jedem Compact der Hauptunterhaltung, Auto-Compact eingeschlossen, die Zahl des Kontexts davor und danach (`Auto-Compact: 367.412 → 41.230 Tokens (−89 %) · zum 2. Mal in dieser Sitzung`, die Zahl ab dem zweiten und seit dem Start oder `/clear`; `Compact gelaufen`, wo Claude Code keine Zahlen nennt), warum Keep-warm wartet, die Prüfung, auf die ein Klick auf Shutdown wartet. |
+| **Statuszeile** | Unter dem Balken, je Meldung eine Zeile und nur, solange es eine gibt, die dringendste zuerst: der Countdown des Shutdowns, die Pause in Vorbereitung mit den noch laufenden Tasks, wie lange die Sitzung pausiert ist (`Pausiert seit 12 min`), ein Nutzungsfenster ab 80 % (`5-h-Limit 84 % · neu um 15:00`, ab 95 % rot), wie viele Züge es ungefähr noch bis zum Auto-Compact sind, ab zehn (`Auto-Compact in ≈ 6 Zügen`, ab drei gelb; aus dem Median des Wachstums der letzten fünf Züge, sobald es drei gibt, und nur, wo die Sitzung ihre eigene Schwelle meldet), zehn Minuten lang nach jedem Compact der Hauptunterhaltung, Auto-Compact eingeschlossen, die Zahl des Kontexts davor und danach (`Auto-Compact: 367.412 → 41.230 Tokens (−89 %) · zum 2. Mal in dieser Sitzung`, die Zahl ab dem zweiten, seit Start oder Fortsetzen der Sitzung oder `/clear`; `Compact gelaufen` (`Auto-Compact gelaufen`), wo eine Zahl fehlt), warum Keep-warm wartet, die Prüfung, auf die ein Klick auf Shutdown wartet. |
 
 **Eingeklappte Leiste** (ab Claude Code 2.1.330, ctrl+x ctrl+a oder `[-]`): Dann ist nichts von ihr zu sehen, also
 nennt die Statuszeile von Claude Code solange, was nicht untergehen darf: einen Shutdown im Countdown, im Warten oder
@@ -74,14 +74,16 @@ aufklappen für Weiter“). Aufgeklappt verschwindet die Zeile.
 oder der Plan der Desktop-App), zeigt eine Zeile unter dem Balken, so wie Claude die Liste führt, wie viele Aufgaben
 erledigt sind, welche gerade läuft und seit wann (`▰▰▱▱▱ 2/5 erledigt · Schreibe Tests · seit 4 min`), und `5/5
 erledigt` noch zehn Sekunden, wenn alle fertig sind. Darunter hat jeder laufende Lauf eine eigene Zeile, bis zu drei,
-in der Reihenfolge, in der sie starteten, und eine weitere Zeile zählt die übrigen (`+2 weitere Läufe`): die
+in der Reihenfolge, in der der Mod sie starten sah, und eine weitere Zeile zählt die übrigen (`+2 weitere Läufe`): die
 Hintergrundläufe, ein Befehl im Vordergrund, sobald er zehn Sekunden läuft, und ab 0.13.0 jeder Subagent der
 Hauptunterhaltung ab seinem Agent-Aufruf, ob Claude auf ihn wartet oder er im Hintergrund läuft, mit seinem Typ davor,
-wo der Aufruf einen nennt (`⧗ Explore: API-Aufrufe finden · seit 3 min`). Eine Zeile lautet `⧗ Testsuite · seit 12 min`
-oder, wo die Beschreibung des Laufs die Dauer nennt, zeigt einen Balken, wie weit er etwa ist (`▰▰▰▱▱ ~63 % · Testsuite
-(ca. 44 min, fertig ca. 11:31)`); ein Subagent, der noch nicht gestartet ist, steht als `⋯ … · eingereiht`, einer, der
-auf eigene Hintergrundarbeit oder eine Freigabe wartet, als `⧗ … · wartet`. Läuft keiner mehr, steht der zuletzt
-beendete zehn Sekunden als fertig oder abgebrochen da. Die Zeilen rechnen jede Minute neu und sobald der Mod einen Lauf
+wo der Aufruf einen anderen als `general-purpose` nennt (`⧗ Explore: API-Aufrufe finden · seit 3 min`). Eine Zeile
+lautet `⧗ Testsuite · seit 12 min` oder, wo die Beschreibung des Laufs die Dauer nennt, zeigt einen Balken, wie weit er
+etwa ist (`▰▰▰▱▱ ~63 % · Testsuite (ca. 44 min, fertig ca. 11:31)`). Den Zustand eines Subagenten liest der Mod zwei
+Sekunden nach seinem Aufruf und dann etwa einmal je Minute: einer, der noch nicht gestartet ist, steht als
+`⋯ … · eingereiht`, einer, der auf eigene Hintergrundarbeit oder die Freigabe eines Plans wartet oder zwischen zwei
+Zügen ruht, als `⧗ … · wartet`. Läuft keiner mehr, steht der zuletzt beendete Hintergrundlauf oder Subagent zehn
+Sekunden als fertig oder abgebrochen da. Die Zeilen rechnen jede Minute neu und sobald der Mod einen Lauf
 starten oder enden sieht.
 
 > [!TIP]
@@ -93,7 +95,7 @@ starten oder enden sieht.
 > - Jeder Hintergrundlauf (run_in_background, Monitor, Hintergrund-Agent) nennt in seiner `description` die geschätzte Dauer und die Fertig-Uhrzeit, z. B. „Testsuite (ca. 20 min, fertig ca. 14:35)“.
 > ```
 >
-> Oder drück das **!** am Anfang der Lauf-Zeile. Es steht bei einem Hintergrundlauf ohne Schätzung (keinem
+> Oder drück das **!** am Anfang einer Lauf-Zeile. Es steht beim ersten Hintergrundlauf ohne Schätzung (keinem
 > Subagenten), solange keine Pause und kein geplanter Shutdown ansteht, bis die Frage in diesem Ordner gestellt wurde
 > oder ein Lauf dort eine Schätzung trug: Claude fragt dich, wo die Zeile hin soll, oder ob überhaupt.
 
@@ -463,7 +465,7 @@ Unterhaltung:
 | eine abgewiesene Freigabe | ein Schritt, der deine Freigabe bräuchte, auch der eines Subagenten, vom Druck auf **Pause**, oder sobald ein Shutdown feststeht, bis zum Ende der Pause (oder in einer Sitzung, die eine andere pausiert hat) | abgelehnt mit festem Text aus [`hooks/sessions.ts`](hooks/sessions.ts): nicht ausführen, im Pausenstand notieren und nach „weitermachen“ wiederholen |
 | ein Werkzeug für Claude, `pause_state` | Claude hat die Sitzung pausiert oder nimmt die pausierte Arbeit wieder auf | für Claude mit fester Beschreibung gelistet (in [`hooks/pause.ts`](hooks/pause.ts)); ein Aufruf setzt den Pause-Zustand der Leiste, die Zustandsdatei und `request.json`, der Mod beantwortet ihn selbst; `paused` startet Warten und Countdown eines angeforderten Shutdowns, `running` sagt ihn ab und lässt die Sitzungen weitermachen, die diese Pause mitgenommen hat |
 | ein Prompt in deinem Namen | du drückst **Shutdown** | die Frage, wann: fester Text aus [`hooks/sessions.ts`](hooks/sessions.ts) |
-| ein Prompt in deinem Namen | du drückst das **!** in der Lauf-Zeile | die Frage, wo eine Zeile für Schätzungen hin soll: fester Text aus [`hooks/sessions.ts`](hooks/sessions.ts) mit der Zeile, erst fragen, nichts committen |
+| ein Prompt in deinem Namen | du drückst das **!** in einer Lauf-Zeile | die Frage, wo eine Zeile für Schätzungen hin soll: fester Text aus [`hooks/sessions.ts`](hooks/sessions.ts) mit der Zeile, erst fragen, nichts committen |
 | ein Werkzeug für Claude, `schedule_shutdown` | du hast gesagt, wann, oder in Worten um Herunterfahren, Standby oder Ruhezustand gebeten | mit fester Beschreibung gelistet (in [`hooks/sessions.ts`](hooks/sessions.ts)); jetzt: Pause und Shutdown wie oben; zu einem Zeitpunkt: ein Plan in der Zustandsdatei, die Antwort fester Text |
 | ein Hinweis an eine arbeitende Sitzung, ein Hinweis an deinem Prompt | ein Shutdown ist geplant | fester Text: die Uhrzeit, nur beginnen, was vorher fertig wird, nichts fragen, Stand sichern; eine halbe Stunde vorher eine Erinnerung; zum Zeitpunkt die Pause |
 | ein Hinweis an eine arbeitende Sitzung, ein Hinweis an deinem Prompt | ein geplanter Shutdown ist abgebrochen | fester Text aus [`hooks/sessions.ts`](hooks/sessions.ts): Fragen und Freigaben gehen wieder, normal weiterarbeiten |
@@ -541,7 +543,7 @@ einem geplanten Shutdown eine Berechtigungsabfrage ab, auch die eines Subagenten
 erlaubt nichts. Jeder andere Hook liest nur
 und reicht sein Ereignis unverändert weiter: `classic.UserPromptSubmit` (der Titel der Sitzung), `classic.Stop` (Transkript-Pfad, laufende Hintergrund-Tasks und welche davon Subagenten sind), `tool.call` auf die
 Aufgaben-Werkzeuge (`TaskCreate`, `TaskUpdate`, `TaskList`, `TodoWrite`) und den Plan der Desktop-App
-(`mcp__ccd_turn__update_plan`) für die Aufgaben-Zeile sowie auf Bash und PowerShell für die Lauf-Zeile (die
+(`mcp__ccd_turn__update_plan`) für die Aufgaben-Zeile sowie auf Bash und PowerShell für die Lauf-Zeilen (die
 Beschreibung, oder die erste Zeile des Befehls, wo es keine gibt, und ob das Ergebnis sagt, dass er im Hintergrund
 läuft), auf `Agent` für die Lauf-Zeilen (0.13.0: Beschreibung und Typ, ob Claude auf den Subagenten wartet oder er
 im Hintergrund läuft, und die ID des Subagenten, die die Antwort nennt; den Zustand der Subagenten liest der Mod mit
