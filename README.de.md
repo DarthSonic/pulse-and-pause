@@ -63,7 +63,7 @@ und die zeigt **Weiter**.
 | **Pause / Weiter** | Bittet Claude, die Sitzung zu pausieren, und setzt sie fort (unten). |
 | **Shutdown** | Pausiert wie **Pause**, die anderen Sitzungen mit, und fährt den Rechner dann nach 5 Minuten Countdown herunter (unten). Gedimmt, wo sich der Rechner nicht unbeaufsichtigt herunterfahren lässt; ein Klick sagt, was fehlt. |
 | **Cache-Balken** | Eine eigene Zeile unter der Leiste, über ihre ganze Breite, gefärbt wie die Cache-Restzeit: im Terminal eine Linie in der Mitte der Zeile, in der Desktop-App ein Balken von wenigen Pixeln Höhe. |
-| **Statuszeile** | Unter dem Balken, je Meldung eine Zeile und nur, solange es eine gibt, die dringendste zuerst: der Countdown des Shutdowns, die Pause in Vorbereitung mit den noch laufenden Tasks, wie lange die Sitzung pausiert ist (`Pausiert seit 12 min`), ein Nutzungsfenster ab 80 % (`5-h-Limit 84 % · neu um 15:00`, ab 95 % rot), wie viele Züge es ungefähr noch bis zum Auto-Compact sind, ab zehn (`Auto-Compact in ≈ 6 Zügen`, ab drei gelb; aus dem Median des Wachstums der letzten fünf Züge, sobald es drei gibt, und nur, wo die Sitzung ihre eigene Schwelle meldet), zehn Minuten lang nach jedem Compact der Hauptunterhaltung, Auto-Compact eingeschlossen, die Zahl des Kontexts davor und danach (`Auto-Compact: 367.412 → 41.230 Tokens (−89 %) · zum 2. Mal in dieser Sitzung`, die Zahl ab dem zweiten, seit Start oder Fortsetzen der Sitzung oder `/clear`; `Compact gelaufen` (`Auto-Compact gelaufen`), wo eine Zahl fehlt), warum Keep-warm wartet, die Prüfung, auf die ein Klick auf Shutdown wartet. |
+| **Statuszeile** | Unter dem Balken, je Meldung eine Zeile und nur, solange es eine gibt, die dringendste zuerst: der Countdown des Shutdowns, die Pause in Vorbereitung mit den noch laufenden Tasks, wie lange die Sitzung pausiert ist (`Pausiert seit 12 min`), ein Nutzungsfenster ab 80 % (`5-h-Limit 84 % · neu um 15:00`, ab 95 % rot), wie viele Züge es ungefähr noch bis zum Auto-Compact sind, ab zehn (`Auto-Compact in ≈ 6 Zügen`, ab drei gelb; aus dem Median des Wachstums der letzten fünf Züge, sobald es drei gibt, und nur, wo die Sitzung ihre eigene Schwelle meldet), zehn Minuten lang nach jedem Compact der Hauptunterhaltung, Auto-Compact eingeschlossen, die Zahl des Kontexts davor und danach (`Auto-Compact: 367.412 → 41.230 Tokens (−89 %) · zum 2. Mal in dieser Sitzung`, die Zahl ab dem zweiten; sie bleibt bei der Unterhaltung, kommt also beim Fortsetzen zurück, und `/clear` beginnt sie neu; `Compact gelaufen` (`Auto-Compact gelaufen`), wo eine Zahl fehlt), warum Keep-warm wartet, die Prüfung, auf die ein Klick auf Shutdown wartet. |
 
 **Eingeklappte Leiste** (ab Claude Code 2.1.330, ctrl+x ctrl+a oder `[-]`): Dann ist nichts von ihr zu sehen, also
 nennt die Statuszeile von Claude Code solange, was nicht untergehen darf: einen Shutdown im Countdown, im Warten oder
@@ -82,7 +82,8 @@ lautet `⧗ Testsuite · seit 12 min` oder, wo die Beschreibung des Laufs die Da
 etwa ist (`▰▰▰▱▱ ~63 % · Testsuite (ca. 44 min, fertig ca. 11:31)`). Den Zustand eines Subagenten liest der Mod zwei
 Sekunden nach seinem Aufruf und dann etwa einmal je Minute: einer, der noch nicht gestartet ist, steht als
 `⋯ … · eingereiht`, einer, der auf eigene Hintergrundarbeit oder die Freigabe eines Plans wartet oder zwischen zwei
-Zügen ruht, als `⧗ … · wartet`. Läuft keiner mehr, steht der zuletzt beendete Hintergrundlauf oder Subagent zehn
+Zügen ruht, als `⧗ … · wartet`; zwei, auf die Claude wartet, mit derselben Beschreibung behalten die Form
+`seit … min`, weil nichts sie unterscheidet. Läuft keiner mehr, steht der zuletzt beendete Hintergrundlauf oder Subagent zehn
 Sekunden als fertig oder abgebrochen da. Die Zeilen rechnen jede Minute neu und sobald der Mod einen Lauf
 starten oder enden sieht.
 
@@ -482,7 +483,9 @@ die Unterhaltung, die die Sitzung mit jeder Anfrage ohnehin schickt, an dieselbe
 **Dateien.** Der Mod schreibt zwei Dateien, `~/.claude/cache-weather-and-pause-resume/state.json` und, für eine Pause
 oder einen Shutdown über Sitzungen, `request.json` daneben (unten), und keine andere: keine Einstellungen, Anweisungen,
 Hooks oder Build-Dateien. Außerdem gibt er Claude Code die Fassung, die er ausführt, zum Aufbewahren
-(`$.store.set`). Er liest diese Dateien, das Transkript der Sitzung, wenn es höchstens 3,5 MiB groß ist (für
+(`$.store.set`) und ab 0.13.0 die Zahl der Compacts mit Zeit und Token-Zahlen des letzten, die Claude Code im
+Transkript der Sitzung aufbewahrt, damit sie beim Fortsetzen zurückkommt (`lasts: "transcript"`; Claude kann sie dort
+mit seinen Datei-Werkzeugen lesen). Er liest diese Dateien, das Transkript der Sitzung, wenn es höchstens 3,5 MiB groß ist (für
 Cache-Laufzeit und Zeitpunkt der letzten Antwort), und die Dateinamen und -zeiten — nicht die Inhalte — in
 `~/.claude/projects/*/`, um die Pausen gelöschter Sitzungen zu streichen und während eines Shutdowns die arbeitenden
 Sitzungen ohne den Mod zu zählen. Er fragt, ob seine beiden Dateien da sind, und unter Linux und macOS, ob die

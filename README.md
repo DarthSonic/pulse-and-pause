@@ -61,7 +61,7 @@ any words (“let's stop here for today”): once paused, Claude tells the band,
 | **Pause / Resume** | Asks Claude to pause the session, and carries on (below). |
 | **Shutdown** | Pauses like **Pause**, the other sessions with it, then shuts the computer down after a 5-minute countdown (below). Dimmed where the computer cannot be shut down unattended; a press says what is missing. |
 | **Cache bar** | A line of its own below the band, over its width, coloured as the cache time: in a terminal a line in the middle of the row, in the desktop app a bar a few pixels high. |
-| **Status row** | Under the bar, one row per message and only while there is one, the most pressing first: the shutdown's countdown, the pause being prepared and the tasks still running, how long the session has been paused (`Paused for 12 min`), a usage window from 80 % on (`5-hour limit 84 % · resets at 15:00`, red from 95 %), about how many turns are left until auto-compact from ten on (`Auto-compact in about 6 turns`, yellow from three; from the median growth of the last five turns, once there are three, and only where the session reports its own threshold), for ten minutes after each compaction of the main conversation, auto-compact included, the context's count before and after (`Auto-compact: 367,412 → 41,230 tokens (−89 %) · 2 so far in this session`, the count from the second on, since the session started or was resumed, or since `/clear`; `Compact done` (`Auto-compact done`) where a count is not known), why keep-warm waits, the shutdown check a press waits for. |
+| **Status row** | Under the bar, one row per message and only while there is one, the most pressing first: the shutdown's countdown, the pause being prepared and the tasks still running, how long the session has been paused (`Paused for 12 min`), a usage window from 80 % on (`5-hour limit 84 % · resets at 15:00`, red from 95 %), about how many turns are left until auto-compact from ten on (`Auto-compact in about 6 turns`, yellow from three; from the median growth of the last five turns, once there are three, and only where the session reports its own threshold), for ten minutes after each compaction of the main conversation, auto-compact included, the context's count before and after (`Auto-compact: 367,412 → 41,230 tokens (−89 %) · 2 so far in this session`, the count from the second on; it lasts with the conversation, so a resume brings it back, and `/clear` starts it over; `Compact done` (`Auto-compact done`) where a count is not known), why keep-warm waits, the shutdown check a press waits for. |
 
 **Collapsed band** (Claude Code 2.1.330 on, ctrl+x ctrl+a or `[-]`): nothing of it is on screen, so meanwhile the
 status line says what must not go unseen: a shutdown counting down, waited for or planned (“Shutdown in 42 s · expand
@@ -77,7 +77,8 @@ its type where the call gives one other than `general-purpose` (`⧗ Explore: Fi
 reads `⧗ Test suite · for 12 min`, or, where the run's description says how long it takes, a bar estimating how far it
 is (`▰▰▰▱▱ ~63 % · Test suite (~44 min, done ~11:31)`). A subagent's state is read two seconds after its call and then
 about once a minute: one not started yet reads `⋯ … · queued`, one held on its own background work or a plan's
-approval, or idle between turns, `⧗ … · waiting`. Once none is in flight, the background run or subagent that ended
+approval, or idle between turns, `⧗ … · waiting`; two that Claude waits for with the same description keep the
+`for … min` form, as nothing tells them apart. Once none is in flight, the background run or subagent that ended
 last shows as done or stopped for ten seconds.
 The rows are redrawn every minute, and when the mod sees a run start or end.
 
@@ -461,7 +462,9 @@ session sends with every request anyway, to the same API.
 
 **Files.** The mod writes two files, `~/.claude/cache-weather-and-pause-resume/state.json` and, for a pause or
 shutdown across sessions, `request.json` beside it (below), and no other: no settings, instructions, hooks or build
-files. It also hands Claude Code the version it runs to keep (`$.store.set`). It reads those files, the session's
+files. It also hands Claude Code the version it runs to keep (`$.store.set`), and from 0.13.0 the count of compactions
+with the last one's time and token counts, which Claude Code keeps in the session's transcript so that a resume brings
+it back (`lasts: "transcript"`; Claude can read it there with its file tools). It reads those files, the session's
 transcript when it is at most 3.5 MiB (for the cache lifetime and the time of the last response), and the file names
 and times — not the contents — in `~/.claude/projects/*/`, to drop the pauses of deleted sessions and, during a
 shutdown, to count the sessions at work without the mod. It asks whether its two files exist and, on Linux and

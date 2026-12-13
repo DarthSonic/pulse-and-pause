@@ -178,7 +178,7 @@ declare module 'claude-code' {
       now: number
       transcriptPath: string | null
       compactPhase: CompactPhase
-      /** The main conversation's compactions since the session started or was cleared (0.13.0), and the last one. */
+      /** The main conversation's compactions (0.13.0), and the last one; kept with the transcript. */
       compactions: { count: number; last: CompactionSeen | null }
       pausePhase: PausePhase
       /** When the pause was asked for. */

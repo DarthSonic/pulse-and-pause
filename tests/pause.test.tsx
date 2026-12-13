@@ -829,7 +829,8 @@ describe('the shutdown button', () => {
     await ui.unmount()
   })
 
-  test('pauses first, asks Claude to ask now, counts down 5 minutes, then shuts down', DE, async ($, on) => {
+  // The countdown tests run 2–5 s on this machine, close to the default 5 s: 10 s (2026-12-13, red in 2 of 9 runs).
+  test('pauses first, asks Claude to ask now, counts down 5 minutes, then shuts down', { ...DE, timeoutMs: 10_000 }, async ($, on) => {
     mock.store(on)
     const clock = mock.clock(on, { now: 9_000_000 })
     disk(on, {}, { OS: 'Windows_NT' })
@@ -937,7 +938,7 @@ describe('the shutdown button', () => {
     return { runs, logs }
   }
 
-  test('in standby mode the button says Standby, counts down, and the computer comes back to a paused session', { options: { language: 'de', shutdownMode: 'sleep' } }, async ($, on) => {
+  test('in standby mode the button says Standby, counts down, and the computer comes back to a paused session', { options: { language: 'de', shutdownMode: 'sleep' }, timeoutMs: 10_000 }, async ($, on) => {
     mock.store(on)
     const clock = mock.clock(on, { now: 9_000_000 })
     disk(on, {}, { OS: 'Windows_NT' })
@@ -1828,7 +1829,7 @@ describe('pause and shutdown across sessions', () => {
     await ui.unmount()
   })
 
-  test('a shutdown asks about the sessions at work, waits for the runs it was told to, then counts down', DE, async ($, on) => {
+  test('a shutdown asks about the sessions at work, waits for the runs it was told to, then counts down', { ...DE, timeoutMs: 10_000 }, async ($, on) => {
     mock.store(on)
     const clock = mock.clock(on, { now: T0 })
     const files = disk(on, {}, { OS: 'Windows_NT' })
@@ -2534,6 +2535,13 @@ describe('keep-warm', () => {
     on('session.end', ($, e) => ({ sessionId: e.sessionId }))
     // A compaction by hand reads the context again afterwards.
     on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200_000, percent: 15, tokens: 30_000 }, rateLimits: [] } }))
+    // How each write of the count is kept: with the transcript, or not.
+    const kept: (string | null)[] = []
+    on('state.set', ($, e, next) => {
+      const write = e as unknown as { key?: string; lasts?: string }
+      if (write.key === 'compactions') kept.push(write.lasts ?? null)
+      return next(e)
+    })
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
     await resumed($, 2 * MIN, '1h')
     expect(await ui.find({ type: 'Text', text: COMPACTION_ROW })).toBeUndefined()
@@ -2553,11 +2561,21 @@ describe('keep-warm', () => {
     // Ten minutes on, the row goes.
     await clock.advance(10 * MIN + 1_000)
     expect(await ui.find({ type: 'Text', text: COMPACTION_ROW })).toBeUndefined()
+    // The count is kept with the transcript, so a resume of this conversation brings it back.
+    expect(kept).toEqual(['transcript', 'transcript'])
     // /clear starts a new conversation: the count starts over.
     await $.session.end({ reason: 'clear', sessionId: 'before-clear', resume: { id: 'before-clear' } } as never)
     answer = { messages: SUMMARY, tokensBefore: 150_000, tokensAfter: 30_000 }
     await $.session.compact({ trigger: 'auto', messages: SUMMARY } as never)
     expect(await ui.find({ type: 'Text', text: /^Auto-Compact: 150\.000 → 30\.000 Tokens \(−80 %\)$/ })).toBeDefined()
+    await $.session.compact({ trigger: 'auto', messages: SUMMARY } as never)
+    expect(await ui.find({ type: 'Text', text: /^Auto-Compact: 150\.000 → 30\.000 Tokens \(−80 %\) · zum 2\. Mal in dieser Sitzung$/ })).toBeDefined()
+    // Another conversation resumed in its place starts at 0 (one that kept a count gets it back from Claude Code).
+    await $.session.end({ reason: 'resume', sessionId: 'before-resume', resume: { id: 'before-resume' } } as never)
+    await $.session.compact({ trigger: 'auto', messages: SUMMARY } as never)
+    expect(await ui.find({ type: 'Text', text: /^Auto-Compact: 150\.000 → 30\.000 Tokens \(−80 %\)$/ })).toBeDefined()
+    // Each count lasts with the transcript; a start-over does not.
+    expect(kept).toEqual(['transcript', 'transcript', null, 'transcript', 'transcript', null, 'transcript'])
     await ui.unmount()
   })
 

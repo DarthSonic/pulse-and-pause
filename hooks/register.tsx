@@ -161,7 +161,8 @@ const now = atom({ plugin: 'cache-weather-and-pause-resume', key: 'now' } as con
 const transcriptPath = atom({ plugin: 'cache-weather-and-pause-resume', key: 'transcriptPath' } as const, null)
 // The Compact button's state (0.12.7): a press does something only in 'idle'.
 const compactPhase = atom({ plugin: 'cache-weather-and-pause-resume', key: 'compactPhase' } as const, 'idle' as CompactPhase)
-// The main conversation's compactions (0.13.0): how many since the start or /clear, and the last, for a status row.
+// The main conversation's compactions (0.13.0): how many, and the last, for a status row. Kept with the transcript, so
+// a resume, a fork or a rewind brings back the conversation's own; /clear and another conversation start over.
 const compactions = atom(
   { plugin: 'cache-weather-and-pause-resume', key: 'compactions' } as const,
   { count: 0, last: null } as { count: number; last: CompactionSeen | null },
@@ -2917,12 +2918,14 @@ export const register: Register = (on, options) => {
   // After /clear the conversation the pause belonged to is gone. An ended session leaves no sign of life behind.
   on('session.end', async ($, e, next) => {
     const result = await next(e)
+    // The count of compactions is the conversation's (0.13.0): a new one starts at 0, and one resumed in its place
+    // gets its own back from Claude Code after this hook, where it kept one. Written first: the hook has two seconds.
+    if (e.reason === 'clear' || e.reason === 'resume') await update($, compactions, () => ({ count: 0, last: null }))
     if (e.reason === 'clear') {
       await enterRunning($)
-      // A new conversation grows its own way: the forecast starts over, and so does the count of compactions.
+      // A new conversation grows its own way: the forecast starts over.
       await update($, turnGrowths, () => [])
       await update($, lastTurnContext, () => null)
-      await update($, compactions, () => ({ count: 0, last: null }))
     }
     try {
       await forgetHeartbeat($, e.sessionId)
@@ -3049,7 +3052,12 @@ export const register: Register = (on, options) => {
       // for once that is over, as the band otherwise redraws once a minute.
       const countBefore = result.tokensBefore ?? before ?? null
       const countAfter = result.tokensAfter ?? null
-      await update($, compactions, seen => ({ count: seen.count + 1, last: { at, isAuto: e.trigger === 'auto', countBefore, countAfter } }))
+      await update(
+        $,
+        compactions,
+        seen => ({ count: seen.count + 1, last: { at, isAuto: e.trigger === 'auto', countBefore, countAfter } }),
+        { lasts: 'transcript' },
+      )
       $.clock.after(COMPACTION_SHOWN_MS + 500, () => void tick($).catch(() => undefined))
     }
     if (e.trigger !== 'manual' && e.trigger !== 'plugin') return result
