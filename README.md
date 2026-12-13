@@ -330,9 +330,9 @@ read costs a tenth of it or less. With **Keep-warm** checked the mod refreshes t
   why: a forgotten session should not keep spending. Your next message builds the cache again and keep-warm takes
   over again.
 - **When the cache is gone before its refresh** (the machine slept, say), keep-warm sends none and waits for the next
-  request rather than build it afresh; the band shows the cache expired. Should a refresh come back without reading
-  the cache after all, keep-warm waits the same way, and the status row says so (“Keep-warm: the cache had already
-  expired”).
+  request rather than build it afresh; the band shows the cache expired, and from 0.13.0 the status row says why
+  (“Keep-warm: the cache had already expired”) until your next message. Should a refresh come back without reading
+  the cache after all, keep-warm waits the same way, with the same row.
 - **After `/compact` or a switch to another model** there is nothing to keep warm: the conversation, or the model, has
   no cache yet, and the next request writes the new one. The band shows the cache expired at once, and keep-warm says
   why it waits (“Keep-warm: waiting for the next request, as there is no cache yet after the compaction”, or “… after

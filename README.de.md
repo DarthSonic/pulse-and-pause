@@ -345,9 +345,9 @@ Cache kurz vor Ablauf auf:
   den Grund: Eine vergessene Sitzung soll nicht weiter kosten. Deine nächste Nachricht baut den Cache neu auf, dann
   übernimmt Keep-warm wieder.
 - **Ist der Cache vor seiner Auffrischung schon abgelaufen** (etwa weil der Rechner schlief), schickt Keep-warm keine
-  und wartet auf die nächste Anfrage, statt ihn neu aufzubauen; die Leiste zeigt den Cache abgelaufen. Kommt eine
-  Auffrischung doch ohne Lesen aus dem Cache zurück, wartet Keep-warm ebenso, und die Statuszeile sagt es
-  („Keep-warm: Cache war schon abgelaufen“).
+  und wartet auf die nächste Anfrage, statt ihn neu aufzubauen; die Leiste zeigt den Cache abgelaufen, und ab 0.13.0
+  sagt die Statuszeile bis zu deiner nächsten Nachricht, warum („Keep-warm: Cache war schon abgelaufen“). Kommt eine
+  Auffrischung doch ohne Lesen aus dem Cache zurück, wartet Keep-warm ebenso, mit derselben Zeile.
 - **Nach `/compact` oder einem Wechsel auf ein anderes Modell** gibt es nichts warmzuhalten: Die Unterhaltung, oder
   das Modell, hat noch keinen Cache, und die nächste Anfrage schreibt den neuen. Die Leiste zeigt den Cache sofort als
   abgelaufen, und Keep-warm sagt, warum es wartet („Keep-warm: wartet auf die nächste Anfrage, denn nach dem Compact

@@ -2704,6 +2704,21 @@ describe('keep-warm', () => {
     await ui.unmount()
   })
 
+  test('a cache gone before its refresh (the computer slept, say) sends none, and the status row says so (0.13.0)', SLOW, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: START })
+    disk(on, { [STATE]: JSON.stringify({ keepWarmSessions: { k1: 1 } }) })
+    engine(on)
+    const asked = forks(on)
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    // The last response was 70 minutes ago: the hour cache went while nothing could refresh it.
+    await resumed($, 70 * MIN, '1h')
+    await clock.advance(2 * MIN)
+    expect(asked.prompts.length).toBe(0)
+    expect(await ui.find({ type: 'Text', text: /^Keep-warm: Cache war schon abgelaufen$/ })).toBeDefined()
+    await ui.unmount()
+  })
+
   test('the bar takes the cache’s colour: red with 10 of 60 minutes left', DE, async ($, on) => {
     mock.store(on)
     mock.clock(on, { now: START })

@@ -24,6 +24,11 @@ Versions from 0.9.0 on carry a git tag `v<version>`, except 0.12.2; earlier vers
   on its own background work or a plan's approval, or rests between turns. Two subagents with the same description
   keep a row each; two of them that Claude waits for show no state, as nothing tells them apart. A workflow's agents
   get no rows of their own: `$.agent.list()` lists none of them.
+- **Keep-warm says why it waits after the computer slept.** When the cache ran out before its refresh, keep-warm
+  already sent none and waited for the next request, but only the band showed the cache expired; now the status row
+  says why, as when a refresh finds the cache gone (`Keep-warm: Cache war schon abgelaufen`, `the cache had already
+  expired`), until the next message. It shows too where a session with keep-warm on is resumed after its cache ran
+  out.
 - **Correction to 0.12.0:** “a run shows at once as it starts” held for shell commands sent to the background; a
   background subagent showed from Claude's next stop until 0.13.0.
 

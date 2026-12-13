@@ -1237,6 +1237,12 @@ async function keepWarmTick($: EngineInterface): Promise<void> {
     // it lapses (settleUnused).
     return
   }
+  // The cache went before its refresh (the computer slept, say): keep-warm sends none and waits for the next request,
+  // and the status row says why, as for a refresh that finds it gone (0.13.0). The next response or input clears it.
+  if (step === 'lapsed') {
+    await update($, keepWarmNote, () => 'missed')
+    return
+  }
   if (step !== 'refresh') return
 
   isRefreshing = true
