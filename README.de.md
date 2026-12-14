@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/github/v/release/DarthSonic/pulse-and-pause)](https://github.com/DarthSonic/pulse-and-pause/releases/latest)
 [![CI](https://github.com/DarthSonic/pulse-and-pause/actions/workflows/ci.yml/badge.svg)](https://github.com/DarthSonic/pulse-and-pause/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Listed on ClaudePluginHub](https://www.claudepluginhub.com/badge/darthsonic-cache-weather-and-pause-resume)](https://www.claudepluginhub.com/plugins/darthsonic-cache-weather-and-pause-resume?ref=badge)
+[![Listed on ClaudePluginHub](https://www.claudepluginhub.com/badge/darthsonic-pulse-and-pause)](https://www.claudepluginhub.com/plugins/darthsonic-pulse-and-pause?ref=badge)
 
 *English: [README.md](README.md)*
 
