@@ -1,8 +1,8 @@
 # Changelog
 
-Versions from 0.9.0 on carry a git tag `v<version>`, except 0.12.2; earlier versions have none.
+Versions from 0.9.0 on carry a git tag `v<version>`; earlier versions have none.
 
-## 1.0.0 — unreleased
+## 1.0.0 — 2026-12-14
 
 - **1.0.0:** with the new name, the mod's name, tools, options and state file are settled. From here on, a change
   that breaks one of them comes with a new major version.
