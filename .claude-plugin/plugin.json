@@ -1,7 +1,7 @@
 {
   "name": "pulse-and-pause",
   "version": "1.0.0",
-  "description": "Pause Claude Code and shut down, sleep or hibernate the computer once running work is done or at a set time, across all sessions. Plus a band above the prompt with the prompt-cache countdown, hit rate and bar, keep-warm (on by default) that refreshes the cache before it runs out and says what that saves, context weather with the auto-compact threshold and a forecast, usage limits, task and background-run progress, a Compact button and an overview of all sessions. German and English.",
+  "description": "The pulse of every session in one band above the prompt, and an orderly request to Claude to pause or shut down: Pause has Claude finish what is running, save its state and wait, in this session or in all of them; Shutdown pauses them the same way, then shuts the computer down, puts it to sleep or hibernates it, as soon as possible or at a set time. The band shows tasks and background runs, all sessions, context weather with the auto-compact threshold and a forecast, usage limits, the prompt-cache countdown with keep-warm (on by default) and a Compact button. German and English.",
   "author": { "name": "Sven Moderow", "url": "https://github.com/DarthSonic" },
   "homepage": "https://github.com/DarthSonic/pulse-and-pause",
   "repository": "https://github.com/DarthSonic/pulse-and-pause",
