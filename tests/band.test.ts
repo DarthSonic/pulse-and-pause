@@ -58,7 +58,7 @@ describe('the context forecast', () => {
   })
 })
 
-// The status row after a compaction (0.13.0): the change in whole percent, none without both counts.
+// The status row after a compaction (1.0.0): the change in whole percent, none without both counts.
 describe('the last compaction', () => {
   test('the change in percent of what the context held before; none where a count is missing or the first is none', async () => {
     expect(compactionChange(150_000, 30_000)).toBe(-80)
@@ -72,7 +72,7 @@ describe('the last compaction', () => {
   })
 })
 
-// The run rows (0.13.0): up to three runs, one row each, and a row that counts the rest.
+// The run rows (1.0.0): up to three runs, one row each, and a row that counts the rest.
 describe('the run rows', () => {
   const words = { since: (m: number) => (m < 1 ? 'seit < 1 min' : `seit ${m} min`), queued: 'eingereiht', waiting: 'wartet', more: (n: number) => `+${n} weitere` }
   const T = 1_000_000

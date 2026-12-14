@@ -517,7 +517,7 @@ export function turnsToCompact(used: number | null, threshold: number, growths: 
   return Math.max(1, Math.ceil((threshold - used) / typical))
 }
 
-// ── The last compaction (0.13.0) ────────────────────────────────────────────────────────────────────────────────
+// ── The last compaction (1.0.0) ────────────────────────────────────────────────────────────────────────────────
 
 /** The status row says the last compaction of the main conversation this long, an auto-compact too. */
 export const COMPACTION_SHOWN_MS = 10 * 60_000

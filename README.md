@@ -1,7 +1,7 @@
 # pulse-and-pause
 
-[![Release](https://img.shields.io/github/v/release/DarthSonic/cache-weather-and-pause-resume)](https://github.com/DarthSonic/cache-weather-and-pause-resume/releases/latest)
-[![CI](https://github.com/DarthSonic/cache-weather-and-pause-resume/actions/workflows/ci.yml/badge.svg)](https://github.com/DarthSonic/cache-weather-and-pause-resume/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/DarthSonic/pulse-and-pause)](https://github.com/DarthSonic/pulse-and-pause/releases/latest)
+[![CI](https://github.com/DarthSonic/pulse-and-pause/actions/workflows/ci.yml/badge.svg)](https://github.com/DarthSonic/pulse-and-pause/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Listed on ClaudePluginHub](https://www.claudepluginhub.com/badge/darthsonic-cache-weather-and-pause-resume)](https://www.claudepluginhub.com/plugins/darthsonic-cache-weather-and-pause-resume?ref=badge)
 
@@ -73,7 +73,7 @@ the band to cancel”), or the pause (“Paused for 12 min · expand the band to
 plan), a row under the bar shows how many tasks are done, the one at work and since when (`▰▰▱▱▱ 2/5 done · Writing
 tests · for 4 min`), and `5/5 done` for ten seconds once all are; it follows the list as Claude keeps it. Apart from it,
 the runs in flight have a row each, up to three, in the order the mod saw them start, and one more row counts the rest
-(`+2 more runs`): the background runs, a foreground command once it has run ten seconds, and from 0.13.0 each subagent
+(`+2 more runs`): the background runs, a foreground command once it has run ten seconds, and from 1.0.0 each subagent
 of the main conversation from its Agent call on, whether Claude waits for it or it runs in the background, named by
 its type where the call gives one other than `general-purpose` (`⧗ Explore: Find the API calls · for 3 min`). A row
 reads `⧗ Test suite · for 12 min`, or, where the run's description says how long it takes, a bar estimating how far it
@@ -113,7 +113,7 @@ Claude Code two), and the band would keep leftovers of an earlier frame. The des
 
 After `/compact` (or the button) the mod writes the token count before and after and the summary Claude carries on
 with as log lines, which the model does not read. After any compaction of the main conversation, auto-compact
-included, the status row says so for ten minutes (0.13.0).
+included, the status row says so for ten minutes (1.0.0).
 
 ## The pause button
 
@@ -257,7 +257,7 @@ button have, on Windows). Reports are welcome as an issue.
   are preventing shutdown” screen waits for someone who left. Save your work in other programs first.
 - Sessions that run the mod pause first ([Other sessions](#other-sessions)); sessions without it end with the computer.
 - macOS is not yet tested on a real Mac: the button follows the same path as on Linux (a password-free sudo), and
-  where that fails the band says so. If you have a Mac, [issue #1](https://github.com/DarthSonic/cache-weather-and-pause-resume/issues/1) lists what to try.
+  where that fails the band says so. If you have a Mac, [issue #1](https://github.com/DarthSonic/pulse-and-pause/issues/1) lists what to try.
 
 ## Other sessions
 
@@ -332,7 +332,7 @@ read costs a tenth of it or less. With **Keep-warm** checked the mod refreshes t
   why: a forgotten session should not keep spending. Your next message builds the cache again and keep-warm takes
   over again.
 - **When the cache is gone before its refresh** (the machine slept, say), keep-warm sends none and waits for the next
-  request rather than build it afresh; the band shows the cache expired, and from 0.13.0 the status row says why
+  request rather than build it afresh; the band shows the cache expired, and from 1.0.0 the status row says why
   (“Keep-warm: the cache had already expired”) until your next message. Should a refresh come back without reading
   the cache after all, keep-warm waits the same way, with the same row.
 - **After `/compact` or a switch to another model** there is nothing to keep warm: the conversation, or the model, has
@@ -464,7 +464,7 @@ session sends with every request anyway, to the same API.
 
 **Files.** The mod writes two files, `~/.claude/pulse-and-pause/state.json` and, for a pause or
 shutdown across sessions, `request.json` beside it (below), and no other: no settings, instructions, hooks or build
-files. It also hands Claude Code the version it runs to keep (`$.store.set`), and from 0.13.0 the count of compactions
+files. It also hands Claude Code the version it runs to keep (`$.store.set`), and from 1.0.0 the count of compactions
 with the last one's time and token counts, which Claude Code keeps in the session's transcript so that a resume brings
 it back (`lasts: "transcript"`; Claude can read it there with its file tools). It reads those files, the session's
 transcript when it is at most 3.5 MiB (for the cache lifetime and the time of the last response), and the file names
@@ -524,7 +524,7 @@ on unchanged: `classic.UserPromptSubmit` (the session's title),
 `classic.Stop` (transcript path, running background tasks and which are subagents), `tool.call` on the task tools
 (`TaskCreate`, `TaskUpdate`, `TaskList`, `TodoWrite`) and the desktop app's plan (`mcp__ccd_turn__update_plan`) for the
 task row, and on Bash and PowerShell for the run rows (the description, or the command's first line where there is
-none, and whether the result says it runs in the background), on `Agent` for the run rows (0.13.0: the description and
+none, and whether the result says it runs in the background), on `Agent` for the run rows (1.0.0: the description and
 type, whether Claude waits for the subagent or it runs in the background, and the subagent's id the answer names; the
 mod reads the subagents' states with `$.agent.list()`), `prompt.submit` (a background run's notice that it ended, by its text), `classic.PostModelSwitch` (the cache lifetime, and
 whether the model changed), `classic.Notification` (a permission prompt waits for you), `tool.call` otherwise (when a call of the
@@ -543,15 +543,15 @@ press **Sessions**.
 You can list what the mod hooks and calls yourself. Clone the repository and validate it:
 
 ```
-git clone https://github.com/DarthSonic/cache-weather-and-pause-resume
-claude plugin validate --strict cache-weather-and-pause-resume
+git clone https://github.com/DarthSonic/pulse-and-pause
+claude plugin validate --strict pulse-and-pause
 ```
 
 The report lists the hooks the mod registers, the calls it makes through Claude Code's mod API (such as
 `$.process.run`, `$.fs.write`, `$.prompt.submit` and `$.model.fork`), the environment variables it reads and the
 session state it keeps. Its note “Hosts not declared” is expected: the mod opens no connection itself and declares no
 hosts; keep-warm's refreshes go through the session's own client (`$.model.fork`). To run its tests:
-`claude plugin test cache-weather-and-pause-resume`.
+`claude plugin test pulse-and-pause`.
 
 ## State file
 
@@ -614,7 +614,7 @@ How to try a change from a clone and open a pull request: [CONTRIBUTING.md](CONT
 
 ## Support
 
-Questions, bugs and ideas: [GitHub issues](https://github.com/DarthSonic/cache-weather-and-pause-resume/issues). The
+Questions, bugs and ideas: [GitHub issues](https://github.com/DarthSonic/pulse-and-pause/issues). The
 mod needs no account and no sample data: install it and open a session. Report a security problem privately, as
 [SECURITY.md](SECURITY.md) describes, not in an issue. What comes next: [ROADMAP.md](ROADMAP.md).
 

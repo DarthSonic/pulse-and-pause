@@ -210,7 +210,7 @@ export function minutesBetween(from: number | null, to: number): number | null {
   return Math.floor((to - from) / 60_000)
 }
 
-// ── The run rows (0.13.0) ──────────────────────────────────────────────────────────────────────────────────────────
+// ── The run rows (1.0.0) ──────────────────────────────────────────────────────────────────────────────────────────
 
 /** The run rows name this many runs, one row each; a row of its own counts the rest. */
 export const RUN_ROWS_SHOWN = 3

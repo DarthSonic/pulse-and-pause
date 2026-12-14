@@ -4,7 +4,7 @@ What comes next. The sections for 0.9.x to 0.11.0 stay below as a record of what
 still open (unticked); later releases are in the [CHANGELOG](CHANGELOG.md).
 
 Every item is planned in detail before it is built, so its shape can still change; there are no dates. Ideas and
-votes are welcome as [issues](https://github.com/DarthSonic/cache-weather-and-pause-resume/issues/new/choose).
+votes are welcome as [issues](https://github.com/DarthSonic/pulse-and-pause/issues/new/choose).
 
 ## 0.9.x — Shutdown and fixes
 
@@ -30,7 +30,7 @@ votes are welcome as [issues](https://github.com/DarthSonic/cache-weather-and-pa
   `powercfg /hibernate on`).
 - [x] **CI on Windows and macOS** next to Ubuntu (0.10.0), so the path logic is tested where it runs. It does not test a real
   shutdown.
-- [ ] **A macOS test.** [Issue #1](https://github.com/DarthSonic/cache-weather-and-pause-resume/issues/1) (`help wanted`) asks someone with a Mac to try the band, standby and the
+- [ ] **A macOS test.** [Issue #1](https://github.com/DarthSonic/pulse-and-pause/issues/1) (`help wanted`) asks someone with a Mac to try the band, standby and the
   shutdown button; until then the README marks macOS as untested.
 - [ ] Bug fixes from issues.
 
@@ -61,7 +61,7 @@ The CI matrix came with 0.10.0; the macOS test waits for a report.
 - [x] **Claude's own power commands go through the band**: a shell command that powers the computer off is turned away
   with the tool to use.
 
-## 0.13.0 — What runs and what ran
+## 1.0.0 — What runs and what ran
 
 - [x] **A status row after each compaction**, auto-compact included: for ten minutes, the context's count before and
   after and how many there were in this session.

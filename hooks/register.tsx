@@ -148,7 +148,7 @@ import {
 } from './shutdown'
 
 // Written at every load: which code a session runs, read off the state file on disk.
-const CODE_VERSION = '0.13.0'
+const CODE_VERSION = '1.0.0'
 
 const lastResponseAt = atom({ plugin: 'pulse-and-pause', key: 'lastResponseAt' } as const, null)
 const ttl = atom({ plugin: 'pulse-and-pause', key: 'ttl' } as const, null)
@@ -161,7 +161,7 @@ const now = atom({ plugin: 'pulse-and-pause', key: 'now' } as const, 0)
 const transcriptPath = atom({ plugin: 'pulse-and-pause', key: 'transcriptPath' } as const, null)
 // The Compact button's state (0.12.7): a press does something only in 'idle'.
 const compactPhase = atom({ plugin: 'pulse-and-pause', key: 'compactPhase' } as const, 'idle' as CompactPhase)
-// The main conversation's compactions (0.13.0): how many, and the last, for a status row. Kept with the transcript, so
+// The main conversation's compactions (1.0.0): how many, and the last, for a status row. Kept with the transcript, so
 // a resume, a fork or a rewind brings back the conversation's own; /clear and another conversation start over.
 const compactions = atom(
   { plugin: 'pulse-and-pause', key: 'compactions' } as const,
@@ -278,7 +278,7 @@ async function tick($: EngineInterface): Promise<void> {
   const at = await $.clock.now()
   await update($, now, () => at)
   await syncCollapsedStatus($)
-  // The subagents' rows: their states, at most every 10 s (0.13.0).
+  // The subagents' rows: their states, at most every 10 s (1.0.0).
   await refreshAgentStates($).catch(() => undefined)
 }
 
@@ -410,7 +410,7 @@ async function taskRowText($: EngineInterface, t: ReturnType<typeof strings>, at
   return upcoming === undefined ? head : `${head} · ${t.taskNext(upcoming.subject)}`
 }
 
-// The runs in flight, one row each (0.13.0; one row before, the person, 2026-11-25). Where Claude's description says
+// The runs in flight, one row each (1.0.0; one row before, the person, 2026-11-25). Where Claude's description says
 // how long a run takes or when it ends, a bar estimates the part done; else since when it runs. Agent calls of the
 // main conversation without an id of their own are told apart by a count; their states are read at most this often.
 let agentCallCount = 0
@@ -459,7 +459,7 @@ async function noteForegroundStart($: EngineInterface, input: Record<string, unk
   return id
 }
 
-// The rows of the runs in flight, in the order they started (0.13.0): the main conversation's subagents by their Agent
+// The rows of the runs in flight, in the order they started (1.0.0): the main conversation's subagents by their Agent
 // calls, the background runs (a subagent among them once, by its row), the foreground commands from 10 seconds on.
 // None in flight: the one that ended last, for ten seconds.
 async function runRowsText($: EngineInterface, t: ReturnType<typeof strings>, at: number): Promise<{ text: string; wantsEstimate: boolean }[]> {
@@ -479,7 +479,7 @@ async function runRowsText($: EngineInterface, t: ReturnType<typeof strings>, at
   return ended === null ? [] : [{ text: ended, wantsEstimate: false }]
 }
 
-// A subagent of the main conversation starts (0.13.0): its row from the Agent call on, by the call's id.
+// A subagent of the main conversation starts (1.0.0): its row from the Agent call on, by the call's id.
 async function noteAgentStart($: EngineInterface, input: Record<string, unknown>): Promise<string | null> {
   const description = typeof input.description === 'string' ? input.description.trim() : ''
   if (description === '') return null
@@ -524,7 +524,7 @@ async function noteRowEnded($: EngineInterface, row: AgentRow, isDone: boolean):
   $.clock.after(TASKS_DONE_SHOWN_MS + 500, () => void tick($).catch(() => undefined))
 }
 
-// The subagents' states as $.agent.list() tells them (0.13.0): queued, held, running; an Agent call in the foreground
+// The subagents' states as $.agent.list() tells them (1.0.0): queued, held, running; an Agent call in the foreground
 // learns its subagent's id where exactly one listed agent of the main loop has its description. At most every 10 s.
 async function refreshAgentStates($: EngineInterface, isForced = false): Promise<void> {
   const at = await $.clock.now()
@@ -633,7 +633,7 @@ async function settleAgentRun($: EngineInterface, agentId: string): Promise<void
   // A teammate's turn ends and it waits for the next message: not an end.
   if (agent === undefined || agent.teammateId !== undefined) return
   const isDone = agent.status !== 'failed' && agent.status !== 'killed'
-  // Its own row (0.13.0): it goes, and its end shows; the description among the background runs goes with it.
+  // Its own row (1.0.0): it goes, and its end shows; the description among the background runs goes with it.
   if (row !== undefined) {
     await update($, agentRows, rows => rows.filter(r => r.id !== row.id))
     await update($, backgroundRuns, list => list.filter(run => run !== row.description))
@@ -1238,7 +1238,7 @@ async function keepWarmTick($: EngineInterface): Promise<void> {
     return
   }
   // The cache went before its refresh (the computer slept, say): keep-warm sends none and waits for the next request,
-  // and the status row says why, as for a refresh that finds it gone (0.13.0). The next response or input clears it.
+  // and the status row says why, as for a refresh that finds it gone (1.0.0). The next response or input clears it.
   if (step === 'lapsed') {
     await update($, keepWarmNote, () => 'missed')
     return
@@ -2699,7 +2699,7 @@ export const register: Register = (on, options) => {
       await oneAtATime(async () => {
         await update($, agentRuns, () => agents)
         await update($, backgroundRuns, () => runs)
-        // The subagents' rows (0.13.0): one in the background stays while the stop lists it, by its id or its
+        // The subagents' rows (1.0.0): one in the background stays while the stop lists it, by its id or its
         // description, so one whose end went unseen goes now; one Claude waited for is over, as the turn is (should
         // a reload have cut its call short, its row would stand otherwise).
         await update($, agentRows, rows =>
@@ -2836,7 +2836,7 @@ export const register: Register = (on, options) => {
     return result
   }).catch(($, e, next) => next(e))
 
-  // A subagent of the main conversation (0.13.0): a run row of its own from its Agent call on, by the call's id,
+  // A subagent of the main conversation (1.0.0): a run row of its own from its Agent call on, by the call's id,
   // whether Claude waits for it or it goes to the background. Only reads: the call runs as it would without the hook,
   // and its answer or error goes on unchanged.
   on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
@@ -2924,7 +2924,7 @@ export const register: Register = (on, options) => {
   // After /clear the conversation the pause belonged to is gone. An ended session leaves no sign of life behind.
   on('session.end', async ($, e, next) => {
     const result = await next(e)
-    // The count of compactions is the conversation's (0.13.0): a new one starts at 0, and one resumed in its place
+    // The count of compactions is the conversation's (1.0.0): a new one starts at 0, and one resumed in its place
     // gets its own back from Claude Code after this hook, where it kept one. Written first: the hook has two seconds.
     if (e.reason === 'clear' || e.reason === 'resume') await update($, compactions, () => ({ count: 0, last: null }))
     if (e.reason === 'clear') {
@@ -3054,7 +3054,7 @@ export const register: Register = (on, options) => {
       await update($, keepWarmNote, () => 'compacted')
       const at = await $.clock.now()
       await update($, cacheGoneAt, () => at)
-      // The status row says it for ten minutes, an auto-compact too, with what it left (0.13.0); a redraw is asked
+      // The status row says it for ten minutes, an auto-compact too, with what it left (1.0.0); a redraw is asked
       // for once that is over, as the band otherwise redraws once a minute.
       const countBefore = result.tokensBefore ?? before ?? null
       const countAfter = result.tokensAfter ?? null
@@ -3313,7 +3313,7 @@ export const register: Register = (on, options) => {
     // since when, or what comes next; once all are done, that for ten seconds.
     // Each while it has something (the person, 2026-11-25): Claude's task list or plan as Claude keeps it, and apart
     // from it the runs in flight (or the one that just ended), as the two can tell different things; up to three runs,
-    // one row each, and a row that counts the rest (0.13.0).
+    // one row each, and a row that counts the rest (1.0.0).
     const taskRow = isShowingTasks ? await taskRowText($, t, at) : null
     const runLines = isShowingTasks ? await runRowsText($, t, at) : []
     // The "!": on the first run without an estimate, while Claude may ask (no pause, no plan), and not asked here before.
@@ -3339,7 +3339,7 @@ export const register: Register = (on, options) => {
         status.push({ key: 'forecast', text: t.compactForecast(turns), color: turns <= FORECAST_WARN_TURNS ? 'warning' : 'subtle' })
       }
     }
-    // The last compaction of the main conversation, for ten minutes, an auto-compact too (0.13.0).
+    // The last compaction of the main conversation, for ten minutes, an auto-compact too (1.0.0).
     const seenCompactions = await read($, compactions)
     const lastCompaction = seenCompactions.last
     if (lastCompaction !== null && at - lastCompaction.at <= COMPACTION_SHOWN_MS) {

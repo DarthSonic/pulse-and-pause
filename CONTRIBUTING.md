@@ -5,7 +5,7 @@ By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Report a bug or suggest an idea
 
-Open an [issue](https://github.com/DarthSonic/cache-weather-and-pause-resume/issues/new/choose) with one of the forms.
+Open an [issue](https://github.com/DarthSonic/pulse-and-pause/issues/new/choose) with one of the forms.
 For a bug, the versions of the mod and of Claude Code, where the band runs (terminal or desktop app) and a screenshot
 of the band help most. A security problem does not belong in a public issue: see [SECURITY.md](SECURITY.md).
 

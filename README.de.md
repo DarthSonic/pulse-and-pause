@@ -1,7 +1,7 @@
 # pulse-and-pause
 
-[![Release](https://img.shields.io/github/v/release/DarthSonic/cache-weather-and-pause-resume)](https://github.com/DarthSonic/cache-weather-and-pause-resume/releases/latest)
-[![CI](https://github.com/DarthSonic/cache-weather-and-pause-resume/actions/workflows/ci.yml/badge.svg)](https://github.com/DarthSonic/cache-weather-and-pause-resume/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/DarthSonic/pulse-and-pause)](https://github.com/DarthSonic/pulse-and-pause/releases/latest)
+[![CI](https://github.com/DarthSonic/pulse-and-pause/actions/workflows/ci.yml/badge.svg)](https://github.com/DarthSonic/pulse-and-pause/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Listed on ClaudePluginHub](https://www.claudepluginhub.com/badge/darthsonic-cache-weather-and-pause-resume)](https://www.claudepluginhub.com/plugins/darthsonic-cache-weather-and-pause-resume?ref=badge)
 
@@ -77,7 +77,7 @@ oder der Plan der Desktop-App), zeigt eine Zeile unter dem Balken, so wie Claude
 erledigt sind, welche gerade läuft und seit wann (`▰▰▱▱▱ 2/5 erledigt · Schreibe Tests · seit 4 min`), und `5/5
 erledigt` noch zehn Sekunden, wenn alle fertig sind. Darunter hat jeder laufende Lauf eine eigene Zeile, bis zu drei,
 in der Reihenfolge, in der der Mod sie starten sah, und eine weitere Zeile zählt die übrigen (`+2 weitere Läufe`): die
-Hintergrundläufe, ein Befehl im Vordergrund, sobald er zehn Sekunden läuft, und ab 0.13.0 jeder Subagent der
+Hintergrundläufe, ein Befehl im Vordergrund, sobald er zehn Sekunden läuft, und ab 1.0.0 jeder Subagent der
 Hauptunterhaltung ab seinem Agent-Aufruf, ob Claude auf ihn wartet oder er im Hintergrund läuft, mit seinem Typ davor,
 wo der Aufruf einen anderen als `general-purpose` nennt (`⧗ Explore: API-Aufrufe finden · seit 3 min`). Eine Zeile
 lautet `⧗ Testsuite · seit 12 min` oder, wo die Beschreibung des Laufs die Dauer nennt, zeigt einen Balken, wie weit er
@@ -119,7 +119,7 @@ zeichnet die Emoji.
 
 Nach `/compact` (oder dem Knopf) schreibt der Mod die Tokens vorher und nachher und die Zusammenfassung, mit der Claude
 weitermacht, als Log-Zeilen, die das Modell nicht liest. Nach jedem Compact der Hauptunterhaltung, Auto-Compact
-eingeschlossen, sagt es die Statuszeile zehn Minuten lang (0.13.0).
+eingeschlossen, sagt es die Statuszeile zehn Minuten lang (1.0.0).
 
 ## Der Pause-Knopf
 
@@ -268,7 +268,7 @@ gedimmte Knopf schon, unter Windows). Rückmeldungen gern als Issue.
   Arbeit in anderen Programmen vorher.
 - Sitzungen mit dem Mod pausieren vorher ([Andere Sitzungen](#andere-sitzungen)); Sitzungen ohne ihn enden mit dem Rechner.
 - macOS ist auf einem echten Mac noch ungetestet: Der Knopf nimmt denselben Weg wie unter Linux (sudo ohne Passwort),
-  und wo das scheitert, sagt es die Leiste. Wer einen Mac hat: [Issue #1](https://github.com/DarthSonic/cache-weather-and-pause-resume/issues/1) sagt, was zu probieren ist.
+  und wo das scheitert, sagt es die Leiste. Wer einen Mac hat: [Issue #1](https://github.com/DarthSonic/pulse-and-pause/issues/1) sagt, was zu probieren ist.
 
 ## Andere Sitzungen
 
@@ -347,7 +347,7 @@ Cache kurz vor Ablauf auf:
   den Grund: Eine vergessene Sitzung soll nicht weiter kosten. Deine nächste Nachricht baut den Cache neu auf, dann
   übernimmt Keep-warm wieder.
 - **Ist der Cache vor seiner Auffrischung schon abgelaufen** (etwa weil der Rechner schlief), schickt Keep-warm keine
-  und wartet auf die nächste Anfrage, statt ihn neu aufzubauen; die Leiste zeigt den Cache abgelaufen, und ab 0.13.0
+  und wartet auf die nächste Anfrage, statt ihn neu aufzubauen; die Leiste zeigt den Cache abgelaufen, und ab 1.0.0
   sagt die Statuszeile bis zu deiner nächsten Nachricht, warum („Keep-warm: Cache war schon abgelaufen“). Kommt eine
   Auffrischung doch ohne Lesen aus dem Cache zurück, wartet Keep-warm ebenso, mit derselben Zeile.
 - **Nach `/compact` oder einem Wechsel auf ein anderes Modell** gibt es nichts warmzuhalten: Die Unterhaltung, oder
@@ -485,7 +485,7 @@ die Unterhaltung, die die Sitzung mit jeder Anfrage ohnehin schickt, an dieselbe
 **Dateien.** Der Mod schreibt zwei Dateien, `~/.claude/pulse-and-pause/state.json` und, für eine Pause
 oder einen Shutdown über Sitzungen, `request.json` daneben (unten), und keine andere: keine Einstellungen, Anweisungen,
 Hooks oder Build-Dateien. Außerdem gibt er Claude Code die Fassung, die er ausführt, zum Aufbewahren
-(`$.store.set`) und ab 0.13.0 die Zahl der Compacts mit Zeit und Token-Zahlen des letzten, die Claude Code im
+(`$.store.set`) und ab 1.0.0 die Zahl der Compacts mit Zeit und Token-Zahlen des letzten, die Claude Code im
 Transkript der Sitzung aufbewahrt, damit sie beim Fortsetzen zurückkommt (`lasts: "transcript"`; Claude kann sie dort
 mit seinen Datei-Werkzeugen lesen). Er liest diese Dateien, das Transkript der Sitzung, wenn es höchstens 3,5 MiB groß ist (für
 Cache-Laufzeit und Zeitpunkt der letzten Antwort), und die Dateinamen und -zeiten — nicht die Inhalte — in
@@ -550,7 +550,7 @@ und reicht sein Ereignis unverändert weiter: `classic.UserPromptSubmit` (der Ti
 Aufgaben-Werkzeuge (`TaskCreate`, `TaskUpdate`, `TaskList`, `TodoWrite`) und den Plan der Desktop-App
 (`mcp__ccd_turn__update_plan`) für die Aufgaben-Zeile sowie auf Bash und PowerShell für die Lauf-Zeilen (die
 Beschreibung, oder die erste Zeile des Befehls, wo es keine gibt, und ob das Ergebnis sagt, dass er im Hintergrund
-läuft), auf `Agent` für die Lauf-Zeilen (0.13.0: Beschreibung und Typ, ob Claude auf den Subagenten wartet oder er
+läuft), auf `Agent` für die Lauf-Zeilen (1.0.0: Beschreibung und Typ, ob Claude auf den Subagenten wartet oder er
 im Hintergrund läuft, und die ID des Subagenten, die die Antwort nennt; den Zustand der Subagenten liest der Mod mit
 `$.agent.list()`), `prompt.submit` (die Meldung eines
 Hintergrundlaufs, dass er endete, an ihrem Text), `classic.PostModelSwitch` (die
@@ -572,15 +572,15 @@ Der Hook auf `ui.render` zeichnet die Leiste und die Sitzungsübersicht und stap
 Was der Mod an Hooks und Aufrufen nutzt, kannst du selbst auflisten. Das Repository klonen und prüfen:
 
 ```
-git clone https://github.com/DarthSonic/cache-weather-and-pause-resume
-claude plugin validate --strict cache-weather-and-pause-resume
+git clone https://github.com/DarthSonic/pulse-and-pause
+claude plugin validate --strict pulse-and-pause
 ```
 
 Der Bericht nennt die Hooks, die der Mod registriert, die Aufrufe der Mod-Schnittstelle von Claude Code (etwa
 `$.process.run`, `$.fs.write`, `$.prompt.submit` und `$.model.fork`), die Umgebungsvariablen, die er liest, und den
 Sitzungszustand, den er führt. Der Hinweis „Hosts not declared“ ist erwartet: Der Mod öffnet selbst keine Verbindung
 und meldet keine Hosts an; die Auffrischungen von Keep-warm gehen über den eigenen Client der Sitzung
-(`$.model.fork`). Die Tests: `claude plugin test cache-weather-and-pause-resume`.
+(`$.model.fork`). Die Tests: `claude plugin test pulse-and-pause`.
 
 ## Zustandsdatei
 
@@ -649,7 +649,7 @@ Wie du eine Änderung aus einem Klon ausprobierst und einen Pull Request öffnes
 
 ## Hilfe
 
-Fragen, Fehler und Ideen: [GitHub-Issues](https://github.com/DarthSonic/cache-weather-and-pause-resume/issues). Der
+Fragen, Fehler und Ideen: [GitHub-Issues](https://github.com/DarthSonic/pulse-and-pause/issues). Der
 Mod braucht kein Konto und keine Beispieldaten: installieren und eine Sitzung öffnen. Eine Sicherheitslücke bitte
 nicht als Issue melden, sondern vertraulich, wie [SECURITY.md](SECURITY.md) (auf Englisch) beschreibt. Was als Nächstes kommt:
 [ROADMAP.md](ROADMAP.md) (auf Englisch).

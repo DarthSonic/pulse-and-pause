@@ -401,7 +401,7 @@ describe('the pause button', () => {
     await clock.advance(2_000)
     expect(await ui.find({ type: 'Text', text: /Lauf/ })).toBeUndefined()
     // Four sent to the background at once (live, 2026-11-25: two were lost): all counted, three in rows of their own
-    // and the fourth in the count (0.13.0); as one ends, the next takes its place, and the last one's end shows.
+    // and the fourth in the count (1.0.0); as one ends, the next takes its place, and the last one's end shows.
     await Promise.all(
       ['Lauf A1', 'Lauf A2', 'Lauf A3', 'Lauf A4'].map(description =>
         $.tool.call({ tool: 'Bash', command: 'sleep 1', description, run_in_background: true } as never),
@@ -517,7 +517,7 @@ describe('the pause button', () => {
     await ui.unmount()
   })
 
-  // 0.13.0: a subagent of the main conversation has a row of its own from its Agent call on, by the call's id, while
+  // 1.0.0: a subagent of the main conversation has a row of its own from its Agent call on, by the call's id, while
   // Claude waits for it and in the background until its loop ends, with its state as $.agent.list() tells it. Two with
   // the same description stay two, and those a stop lists as well show once.
   test('subagents show as their Agent calls start, each in a row of its own, with their state', { options: { language: 'de', taskProgress: 'on' } }, async ($, on) => {
@@ -1754,7 +1754,7 @@ describe('pause and shutdown across sessions', () => {
     const SCHEDULE_TOOL = 'mcp__pulse-and-pause__schedule_shutdown'
     const cancelAnswer = JSON.stringify(await $.tool.call({ tool: SCHEDULE_TOOL, when: 'cancel' } as never))
     expect(cancelAnswer).toContain('Cancelled: the shutdown under way is off')
-    // What Claude passes on (0.13.0): the sessions the shutdown paused carry on, not "the sessions stay paused".
+    // What Claude passes on (1.0.0): the sessions the shutdown paused carry on, not "the sessions stay paused".
     expect(cancelAnswer).toContain('The sessions it paused carry on; the session that asked for it, and any session paused before, stay paused')
     expect(state(files).shutdownCancel).toMatchObject({ requestId: 'b2-1' })
     // Asked: the countdown and the button leave this band; the session that runs it cancels at its next look.
@@ -2521,7 +2521,7 @@ describe('keep-warm', () => {
     await ui.unmount()
   })
 
-  // The last compaction in the status row (0.13.0): ten minutes after each one of the main conversation, an
+  // The last compaction in the status row (1.0.0): ten minutes after each one of the main conversation, an
   // auto-compact too; a subagent's, a precompute and a skipped one leave it as it is; /clear starts the count over.
   const COMPACTION_ROW = /^(Auto-)?Compact(: | gelaufen)/
   test('after a compaction the status row says it for ten minutes, an auto-compact too, and counts them', SLOW, async ($, on) => {
@@ -2704,7 +2704,7 @@ describe('keep-warm', () => {
     await ui.unmount()
   })
 
-  test('a cache gone before its refresh (the computer slept, say) sends none, and the status row says so (0.13.0)', SLOW, async ($, on) => {
+  test('a cache gone before its refresh (the computer slept, say) sends none, and the status row says so (1.0.0)', SLOW, async ($, on) => {
     mock.store(on)
     const clock = mock.clock(on, { now: START })
     disk(on, { [STATE]: JSON.stringify({ keepWarmSessions: { k1: 1 } }) })

@@ -22,13 +22,13 @@ export type Threshold = { percent: number; isFallback: boolean }
 export type CompactPhase = 'idle' | 'queued' | 'running' | 'fresh'
 
 /**
- * A compaction of the main conversation as the status row tells it (0.13.0): when, whether Claude Code started it on
+ * A compaction of the main conversation as the status row tells it (1.0.0): when, whether Claude Code started it on
  * its own (auto-compact), and the context's count before and after where they are known.
  */
 export type CompactionSeen = { at: number; isAuto: boolean; countBefore: number | null; countAfter: number | null }
 
 /**
- * A subagent of the main conversation in the run rows (0.13.0), from its Agent call on: `id` is the call's,
+ * A subagent of the main conversation in the run rows (1.0.0), from its Agent call on: `id` is the call's,
  * `agentId` the subagent's once known (the call's answer for one in the background, else `$.agent.list()`), and
  * `isForeground` whether Claude waits for it. Its state is as `$.agent.list()` last told it.
  */
@@ -178,7 +178,7 @@ declare module 'claude-code' {
       now: number
       transcriptPath: string | null
       compactPhase: CompactPhase
-      /** The main conversation's compactions (0.13.0), and the last one; kept with the transcript. */
+      /** The main conversation's compactions (1.0.0), and the last one; kept with the transcript. */
       compactions: { count: number; last: CompactionSeen | null }
       pausePhase: PausePhase
       /** When the pause was asked for. */
@@ -203,7 +203,7 @@ declare module 'claude-code' {
       agentRuns: string[]
       /** Shell commands of the main conversation running in the foreground now: shown from 10 seconds on. */
       foregroundRuns: { id: string; words: string; startedAt: number }[]
-      /** The main conversation's subagents in flight, one row each (0.13.0): see AgentRow. */
+      /** The main conversation's subagents in flight, one row each (1.0.0): see AgentRow. */
       agentRows: AgentRow[]
       /** Runs whose notice said they ended, by description: when, whether they completed, when they were seen first. */
       runsEnded: Record<string, { at: number; isDone: boolean; seenAt: number | null }>

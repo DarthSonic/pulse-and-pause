@@ -2,14 +2,16 @@
 
 Versions from 0.9.0 on carry a git tag `v<version>`, except 0.12.2; earlier versions have none.
 
-## 0.13.0 — unreleased
+## 1.0.0 — unreleased
 
+- **1.0.0:** with the new name, the mod's name, tools, options and state file are settled. From here on, a change
+  that breaks one of them comes with a new major version.
 - **Renamed from `cache-weather-and-pause-resume` to `pulse-and-pause`:** the band's status display (the pulse) and
   Pause with Shutdown (the pause) are what the mod is about now; the cache is one part of the band. Install it as
   `pulse-and-pause@darthsonic`; the catalog maps the old name to the new one (`renames`). The tools are now
   `mcp__pulse-and-pause__pause_state`, `…__pause_sessions` and `…__schedule_shutdown`, and the state file is
   `~/.claude/pulse-and-pause/state.json`; what `~/.claude/cache-weather-and-pause-resume/` held is not carried over and
-  can be deleted. The repository keeps its address for now (`DarthSonic/cache-weather-and-pause-resume`).
+  can be deleted. The repository is now `DarthSonic/pulse-and-pause`; GitHub forwards the old address.
 - **A status row after each compaction, auto-compact included.** For ten minutes after the main conversation
   compacts, by the button, a typed `/compact` or on its own, a row says so with the context's count before and after
   and the change (`Auto-compact: 367,412 → 41,230 tokens (−89 %)`), from the second one on with how many there were in
@@ -36,7 +38,7 @@ Versions from 0.9.0 on carry a git tag `v<version>`, except 0.12.2; earlier vers
   expired`), until the next message. It shows too where a session with keep-warm on is resumed after its cache ran
   out.
 - **Correction to 0.12.0:** “a run shows at once as it starts” held for shell commands sent to the background; a
-  background subagent showed from Claude's next stop until 0.13.0.
+  background subagent showed from Claude's next stop until 1.0.0.
 
 ## 0.12.7 — 2026-12-06
 

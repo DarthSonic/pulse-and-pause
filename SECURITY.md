@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the [latest release](https://github.com/DarthSonic/cache-weather-and-pause-resume/releases/latest) gets fixes.
+Only the [latest release](https://github.com/DarthSonic/pulse-and-pause/releases/latest) gets fixes.
 Update to it before you report, if you can.
 
 ## What matters here
@@ -20,7 +20,7 @@ make it do more is a security problem, for example:
 ## Report a vulnerability
 
 Do not open a public issue. Report it privately through GitHub:
-[Report a vulnerability](https://github.com/DarthSonic/cache-weather-and-pause-resume/security/advisories/new)
+[Report a vulnerability](https://github.com/DarthSonic/pulse-and-pause/security/advisories/new)
 (the **Security** tab, then **Report a vulnerability**). Say what you found, the versions of the mod and Claude Code,
 your operating system and the steps that show it.
 

@@ -41,7 +41,7 @@ function span(seconds: number): string {
   return seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`
 }
 
-// A change in percent with its sign, the minus a true one: „−89 %“, „+4 %“, „±0 %“ (0.13.0).
+// A change in percent with its sign, the minus a true one: „−89 %“, „+4 %“, „±0 %“ (1.0.0).
 function signedPercent(change: number): string {
   if (change < 0) return `−${-change} %`
   return change > 0 ? `+${change} %` : '±0 %'
@@ -86,9 +86,9 @@ export type Strings = {
   tasksDone: (done: number, total: number) => string
   taskSince: (minutes: number) => string
   taskNext: (subject: string) => string
-  /** More runs than the run rows name (0.13.0: a row of its own). */
+  /** More runs than the run rows name (1.0.0: a row of its own). */
   runsMore: (n: number) => string
-  /** A subagent not started yet, and one held on its own background work or an approval (0.13.0). */
+  /** A subagent not started yet, and one held on its own background work or an approval (1.0.0). */
   runQueued: string
   runWaiting: string
   /** A background run that ended: done, or stopped (failed, killed). */
@@ -123,7 +123,7 @@ export type Strings = {
   /** About how many turns until auto-compact, as the status row says it. */
   compactForecast: (turns: number) => string
   /**
-   * The last compaction, as the status row says it for ten minutes (0.13.0): an auto-compact or not, the counts before
+   * The last compaction, as the status row says it for ten minutes (1.0.0): an auto-compact or not, the counts before
    * and after with the change in percent where they are known, and how many there were so far from the second on.
    */
   compactedRow: (isAuto: boolean, counts: { before: string; after: string; change: number } | null, count: number) => string
