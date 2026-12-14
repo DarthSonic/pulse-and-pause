@@ -530,7 +530,8 @@ type, whether Claude waits for the subagent or it runs in the background, and th
 mod reads the subagents' states with `$.agent.list()`), `prompt.submit` (a background run's notice that it ended, by its text), `classic.PostModelSwitch` (the cache lifetime, and
 whether the model changed), `classic.Notification` (a permission prompt waits for you), `tool.call` otherwise (when a call of the
 conversation has run, and when a question to you is answered), `turn.step` (token counts, the model it names, and when a request reads
-the cache) and `session.measure` (token counts, the window the session compacts at, and the usage windows of a subscription), `turn.complete`, `session.end`, and `session.compact`
+the cache) and `session.measure` (token counts, the window the session compacts at, and the usage windows of a subscription), `turn.complete`, `session.end`, `session.attach` (1.0.1: the desktop app or a
+phone joins the session, as on switching to it; the band then shows its version, and nothing of the event is read), and `session.compact`
 (whether the main conversation compacted, on its own or not, and its counts before and after, for the status row;
 after one you started it logs the summary as lines the model does not read). The `turn.step` hook runs on each request of a turn,
 a subagent's too, and acts only on those of the main conversation: it notes when the request goes out, then reads the

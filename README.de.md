@@ -559,7 +559,8 @@ Cache-Laufzeit, und ob das Modell wechselte), `classic.Notification` (eine Berec
 `tool.call` sonst (wann ein Aufruf der Unterhaltung gelaufen ist, und wann eine Rückfrage an dich beantwortet ist),
 `turn.step` (Token-Zahlen, das genannte Modell, und wann eine Anfrage den Cache liest) und `session.measure` (Token-Zahlen, das Fenster, bei dem die Sitzung verdichtet, und die
 Nutzungsfenster eines Abos),
-`turn.complete`, `session.end` und `session.compact` (ob die Hauptunterhaltung verdichtet wurde, von selbst oder nicht,
+`turn.complete`, `session.end`, `session.attach` (1.0.1: die Desktop-App oder ein Handy verbindet sich mit der Sitzung,
+etwa beim Wechsel zu ihr; die Leiste zeigt dann ihre Version, vom Ereignis wird nichts gelesen) und `session.compact` (ob die Hauptunterhaltung verdichtet wurde, von selbst oder nicht,
 und die Zahlen davor und danach, für die Statuszeile; nach einem Compact, den du gestartet hast, schreibt er die
 Zusammenfassung als Log-Zeilen, die das Modell nicht liest). Der Hook auf `turn.step` läuft bei jeder Anfrage eines Zuges, auch der eines Subagenten, und
 handelt nur bei denen der Hauptunterhaltung: Er merkt sich, wann die Anfrage hinausgeht, und liest dann die Token-Zahlen
