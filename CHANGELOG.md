@@ -11,7 +11,8 @@ Versions from 0.9.0 on carry a git tag `v<version>`, except 0.12.2; earlier vers
   `pulse-and-pause@darthsonic`; the catalog maps the old name to the new one (`renames`). The tools are now
   `mcp__pulse-and-pause__pause_state`, `…__pause_sessions` and `…__schedule_shutdown`, and the state file is
   `~/.claude/pulse-and-pause/state.json`; what `~/.claude/cache-weather-and-pause-resume/` held is not carried over and
-  can be deleted. The repository is now `DarthSonic/pulse-and-pause`; GitHub forwards the old address.
+  can be deleted. The repository is now `DarthSonic/pulse-and-pause`; GitHub forwards the old address. A new icon,
+  a pulse line that runs into a pause sign (its source: `docs/icon.html`), and a new social preview.
 - **A status row after each compaction, auto-compact included.** For ten minutes after the main conversation
   compacts, by the button, a typed `/compact` or on its own, a row says so with the context's count before and after
   and the change (`Auto-compact: 367,412 → 41,230 tokens (−89 %)`), from the second one on with how many there were in

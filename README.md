@@ -9,7 +9,7 @@
 
 *Named `cache-weather-and-pause-resume` up to 0.12.7.*
 
-![pulse-and-pause: the band above the Claude Code prompt — prompt-cache countdown and bar, keep-warm, context weather, Compact, Pause / Resume across all sessions, Shutdown, Standby or Hibernate, task progress. In the desktop app the task rows under the bar: 2 of 5 tasks done, Writing tests for 4 minutes, and a test suite about 63 % through by its estimate; below, the band in a terminal](docs/social-preview.png)
+![pulse-and-pause, its icon a pulse line running into a pause sign: the pulse of every session in one band, and an orderly request to Claude to pause or shut down — tasks and runs, all sessions, context weather, usage limits, Pause / Resume, Shutdown, Standby or Hibernate, the prompt cache with keep-warm, Compact. In the desktop app the rows under the bar: 2 of 5 tasks done, Writing tests for 4 minutes, a test suite about 63 % through by its estimate, and a subagent at work for 2 minutes; below, the band in a terminal](docs/social-preview.png)
 
 > [!TIP]
 > **Free and open source.** If the band saves you time or cache, you can support its development:

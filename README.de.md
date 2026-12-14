@@ -9,7 +9,7 @@
 
 *Bis 0.12.7 hieß der Mod `cache-weather-and-pause-resume`.*
 
-![pulse-and-pause: die Leiste über dem Eingabefeld von Claude Code — Cache-Countdown und Balken, Keep-warm, Kontext-Wetter, Compact, Pause / Weiter über alle Sitzungen, Shutdown, Standby oder Ruhezustand, Aufgaben-Fortschritt. In der Desktop-App die Aufgaben-Zeilen unter dem Balken: 2 von 5 Aufgaben erledigt, Writing tests seit 4 Minuten, und eine Testsuite nach ihrer Schätzung zu etwa 63 % durch; darunter die Leiste im Terminal](docs/social-preview.png)
+![pulse-and-pause, als Icon eine Pulslinie, die in ein Pause-Zeichen läuft; englisch: der Puls jeder Sitzung in einer Leiste und die geregelte Aufforderung an Claude, zu pausieren oder herunterzufahren — Aufgaben und Läufe, alle Sitzungen, Kontext-Wetter, Nutzungslimits, Pause / Weiter, Shutdown, Standby oder Ruhezustand, der Prompt-Cache mit Keep-warm, Compact. In der Desktop-App die Zeilen unter dem Balken: 2 von 5 Aufgaben erledigt, Writing tests seit 4 Minuten, eine Testsuite nach ihrer Schätzung zu etwa 63 % durch und ein Subagent seit 2 Minuten bei der Arbeit; darunter die Leiste im Terminal](docs/social-preview.png)
 
 > [!TIP]
 > **Kostenlos und Open Source.** Spart dir die Leiste Zeit oder Cache, kannst du ihre Weiterentwicklung unterstützen:
