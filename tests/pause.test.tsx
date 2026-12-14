@@ -1970,14 +1970,85 @@ describe('the state file, shared by sessions', () => {
     await ui.unmount()
   })
 
-  test('a file that stays broken through every try is written anew', DE_COLD, async ($, on) => {
-    const { clock, files, ui } = await started($, on)
+  // A write waits ten seconds for a readable file (1.0.1; half a second before, too short when the app starts).
+  test('a file half-written for two seconds is still not written over; once readable, everything stays', { ...DE_COLD, timeoutMs: 30_000 }, async ($, on) => {
+    const { clock, files, ui } = await started($, on, { [STATE]: JSON.stringify({ pausedSessions: { other: 5 } }) })
+    files[STATE] = '{\n  "pausedSessions": {\n    "other": 5'
+    await ui.press({ key: 'keep-warm' })
+    await clock.advance(2_000)
+    expect(files[STATE]).toBe('{\n  "pausedSessions": {\n    "other": 5')
+    files[STATE] = JSON.stringify({ pausedSessions: { other: 5 }, keepWarmOffSessions: { x: 1 } })
+    await clock.advance(500)
+    expect(state(files).pausedSessions).toEqual({ other: 5 })
+    expect(state(files).keepWarmOffSessions).toEqual({ x: 1 })
+    expect(state(files).keepWarmSessions).toEqual({ w1: AT })
+    await ui.unmount()
+  })
+
+  test('a file that stays broken through every try is written anew, from what the session read last', { ...DE_COLD, timeoutMs: 30_000 }, async ($, on) => {
+    const { clock, files, ui } = await started($, on, { [STATE]: JSON.stringify({ pausedSessions: { other: 5 } }) })
     files[STATE] = 'not json'
     await ui.press({ key: 'keep-warm' })
-    await clock.advance(400)
+    await clock.advance(9_000)
     expect(files[STATE]).toBe('not json')
-    await clock.advance(1_000)
+    await clock.advance(3_000)
     expect(state(files).keepWarmSessions).toEqual({ w1: AT })
+    expect(state(files).pausedSessions).toEqual({ other: 5 })
+    await ui.unmount()
+  })
+
+  // When the app starts, every session starts and writes the file at once (1.0.1).
+  async function startedHalfWritten($: Engine, on: On, options: { isColdByDefault: boolean }) {
+    mock.store(on)
+    const clock = mock.clock(on, { now: AT })
+    const files = disk(on, { [STATE]: '{\n  "keepWarmOffSessions": {' })
+    engine(on)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await $.classic.SessionStart({ source: 'resume', session_id: 'r1' })
+    // Another session's write is still under way: meanwhile the session starts as the option says.
+    const label = options.isColdByDefault ? '☐ Cache warm halten' : '☑ Cache warm halten'
+    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe(label)
+    return { clock, files, ui }
+  }
+
+  test('a start that finds the file half-written reads it again a moment later: switch and pause come back', DE, async ($, on) => {
+    const { clock, files, ui } = await startedHalfWritten($, on, { isColdByDefault: false })
+    files[STATE] = JSON.stringify({ keepWarmOffSessions: { r1: 5 }, pausedSessions: { r1: 6 } })
+    await clock.advance(400)
+    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☐ Cache warm halten')
+    expect(await ui.find({ key: 'resume' })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('a start waits as long as a write does: a file half-written for three seconds still brings the switch back', { ...DE, timeoutMs: 30_000 }, async ($, on) => {
+    const { clock, files, ui } = await startedHalfWritten($, on, { isColdByDefault: false })
+    await clock.advance(3_000)
+    files[STATE] = JSON.stringify({ keepWarmOffSessions: { r1: 5 } })
+    await clock.advance(400)
+    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☐ Cache warm halten')
+    await ui.unmount()
+  })
+
+  test('a press while the start waits for the file stands: the later read does not take it back', DE_COLD, async ($, on) => {
+    const { clock, files, ui } = await startedHalfWritten($, on, { isColdByDefault: true })
+    await ui.press({ key: 'keep-warm' })
+    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☑ Cache warm halten')
+    files[STATE] = JSON.stringify({ keepWarmOffSessions: { r1: 5 } })
+    await clock.advance(400)
+    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☑ Cache warm halten')
+    expect(state(files).keepWarmSessions).toEqual({ r1: AT })
+    expect(state(files).keepWarmOffSessions).toEqual({})
+    await ui.unmount()
+  })
+
+  test('a 21st session switched off does not turn the oldest one back on', DE, async ($, on) => {
+    const off = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`old-${i}`, i + 1]))
+    const { files, ui } = await started($, on, { [STATE]: JSON.stringify({ keepWarmOffSessions: off }) })
+    await ui.press({ key: 'keep-warm' })
+    const kept = state(files).keepWarmOffSessions as Record<string, number>
+    expect(Object.keys(kept).length).toBe(26)
+    expect(kept['old-0']).toBe(1)
+    expect(kept.w1).toBe(AT)
     await ui.unmount()
   })
 })
@@ -2787,6 +2858,80 @@ describe('in English', () => {
     await $.classic.Stop(stop())
     await $.prompt.submit(typed('continue'))
     expect(prompts.at(-1)?.context?.[0]).toContain('the pause is over')
+    await ui.unmount()
+  })
+})
+
+// The band names its version, dim, at the top right for ten seconds after it loaded (1.0.1, the person's wish).
+describe('the version in the band', () => {
+  const VERSION = /^v\d+\.\d+\.\d+$/
+
+  test('a new session shows it for ten seconds, in the desktop app and in a terminal', { ...DE, timeoutMs: 30_000 }, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: 9_000_000 })
+    disk(on)
+    engine(on)
+    const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    await $.classic.SessionStart({ source: 'startup', session_id: 'v1' })
+    const shown = await desktop.find({ type: 'Text', text: VERSION })
+    expect(shown).toBeDefined()
+    expect(shown?.props.dimColor).toBe(true)
+    expect(await terminal.find({ type: 'Text', text: VERSION })).toBeDefined()
+    await clock.advance(9_000)
+    expect(await desktop.find({ type: 'Text', text: VERSION })).toBeDefined()
+    await clock.advance(2_000)
+    expect(await desktop.find({ type: 'Text', text: VERSION })).toBeUndefined()
+    expect(await terminal.find({ type: 'Text', text: VERSION })).toBeUndefined()
+    await desktop.unmount()
+    await terminal.unmount()
+  })
+
+  test('a session resumed after a restart shows it, and one after /clear; a compaction does not', { ...DE, timeoutMs: 30_000 }, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: 9_000_000 })
+    disk(on)
+    engine(on)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await $.classic.SessionStart({ source: 'resume', session_id: 'v2' })
+    expect(await ui.find({ type: 'Text', text: VERSION })).toBeDefined()
+    await clock.advance(11_000)
+    expect(await ui.find({ type: 'Text', text: VERSION })).toBeUndefined()
+    await $.classic.SessionStart({ source: 'compact', session_id: 'v2' })
+    expect(await ui.find({ type: 'Text', text: VERSION })).toBeUndefined()
+    await $.classic.SessionStart({ source: 'clear', session_id: 'v3' })
+    expect(await ui.find({ type: 'Text', text: VERSION })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('a reload of the mod shows it again: a change in its folder, /reload-plugins, its options', { ...DE, timeoutMs: 30_000 }, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: 9_000_000 })
+    disk(on)
+    engine(on)
+    on('session.start', (_, e) => ({ cwd: e.cwd }))
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await $.classic.SessionStart({ source: 'startup', session_id: 'v4' })
+    await clock.advance(11_000)
+    expect(await ui.find({ type: 'Text', text: VERSION })).toBeUndefined()
+    // Each load raises session.start again (the mod reference: „a later start (an enable, a reload)“).
+    await $.session.start({ cwd: 'C:/Users/test/repo' } as never)
+    expect(await ui.find({ type: 'Text', text: VERSION })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('the desktop app joining the session again shows it again', { ...DE, timeoutMs: 30_000 }, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: 9_000_000 })
+    disk(on)
+    engine(on)
+    on('session.attach', (_, e) => ({ clientId: e.clientId }))
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await $.classic.SessionStart({ source: 'startup', session_id: 'v5' })
+    await clock.advance(11_000)
+    expect(await ui.find({ type: 'Text', text: VERSION })).toBeUndefined()
+    await $.session.attach({ surface: 'desktop', clientId: 'desktop:default' })
+    expect(await ui.find({ type: 'Text', text: VERSION })).toBeDefined()
     await ui.unmount()
   })
 })

@@ -2,6 +2,25 @@
 
 Versions from 0.9.0 on carry a git tag `v<version>`; earlier versions have none.
 
+## 1.0.1 — 2026-12-15
+
+- **The band names its version** for ten seconds after it loaded, dim at the top right (`v1.0.1`): in a new
+  session, one resumed (after the app restarted, too), one after `/clear`, when the mod is read anew (as by
+  `/reload-plugins`) and on switching to the session in the desktop app, which joins it anew; a compaction shows
+  none. So it is plain which version a session runs.
+- **Fixed: keep-warm and a pause survive the app's restart.** When the app starts, every session starts and writes
+  the state file at once; a session that found it half-written twice took its switch for unset and started with
+  keep-warm as the option says (on by default), and a paused session showed “Pause” instead of “Resume”. Now it reads
+  the file again every 150 ms, for up to about 10.5 s, and restores what it finds there; a press of the switch in
+  between, or a `/clear`, stands.
+- **Fixed: a write no longer empties the state file.** A session that found the file unreadable for half a second
+  wrote it anew from nothing, with its own change alone: every other session's pauses and keep-warm switches were
+  gone. When the app starts, that half second was soon over. Now a write waits about ten seconds for a readable file,
+  and one that stays broken that long is written anew from what the session read of it last.
+- **Fixed: more than 20 switched-off sessions.** The state file kept the 20 latest sessions in each list, so with
+  keep-warm on by default the 21st session switched off turned the oldest one back on at its next start. It now
+  keeps 200; those of deleted sessions go as before.
+
 ## 1.0.0 — 2026-12-14
 
 - **1.0.0:** with the new name, the mod's name, tools, options and state file are settled. From here on, a change

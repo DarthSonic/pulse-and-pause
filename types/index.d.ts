@@ -195,6 +195,8 @@ declare module 'claude-code' {
       taskList: TaskEntry[]
       /** Since when every task of the list is done; null while one is open. */
       tasksDoneAt: number | null
+      /** Until when the band names its version, dim at the top right, after it loaded (1.0.1). */
+      versionShownUntil: number | null
       /** When each background run in flight was first seen at a stop, by its description (local test). */
       runsSeenAt: Record<string, number>
       /** Whether the task row's "!" was pressed in this folder, or a run with an estimate was seen there: no "!". */

@@ -62,6 +62,7 @@ any words (“let's stop here for today”): once paused, Claude tells the band,
 | **Sessions** | Opens a pane with every session on the computer that runs the mod (below). |
 | **Pause / Resume** | Asks Claude to pause the session, and carries on (below). |
 | **Shutdown** | Pauses like **Pause**, the other sessions with it, then shuts the computer down after a 5-minute countdown (below). Dimmed where the computer cannot be shut down unattended; a press says what is missing. |
+| **Version** | For ten seconds after the band loaded, dim at the top right (`v1.0.1`): in a new session, one resumed (after the app restarted, too), after `/clear`, when the mod was read anew and on switching to the session in the desktop app (it joins the session anew); not after a compaction. |
 | **Cache bar** | A line of its own below the band, over its width, coloured as the cache time: in a terminal a line in the middle of the row, in the desktop app a bar a few pixels high. |
 | **Status row** | Under the bar, one row per message and only while there is one, the most pressing first: the shutdown's countdown, the pause being prepared and the tasks still running, how long the session has been paused (`Paused for 12 min`), a usage window from 80 % on (`5-hour limit 84 % · resets at 15:00`, red from 95 %), about how many turns are left until auto-compact from ten on (`Auto-compact in about 6 turns`, yellow from three; from the median growth of the last five turns, once there are three, and only where the session reports its own threshold), for ten minutes after each compaction of the main conversation, auto-compact included, the context's count before and after (`Auto-compact: 367,412 → 41,230 tokens (−89 %) · 2 so far in this session`, the count from the second on; it lasts with the conversation, so a resume brings it back, and `/clear` starts it over; `Compact done` (`Auto-compact done`) where a count is not known), why keep-warm waits, the shutdown check a press waits for. |
 
@@ -556,7 +557,7 @@ hosts; keep-warm's refreshes go through the session's own client (`$.model.fork`
 ## State file
 
 `~/.claude/pulse-and-pause/state.json` holds the paused sessions and the sessions where you switched keep-warm on or
-off (by session id), the cache lifetime last seen and the version last loaded. It keeps at most the 20
+off (by session id), the cache lifetime last seen and the version last loaded. It keeps at most the 200
 latest of each, and ten seconds after a session starts it drops what it holds of deleted sessions (no transcript left
 under `~/.claude/projects/`); when in doubt it drops nothing. It also notes, by working folder, when the **!** question
 was asked there or a run there carried an estimate (`estimateRuleAsked`, `estimateSeen`), so the **!** does not come
@@ -572,8 +573,10 @@ and a **Cancel** pressed in another session's band marks the shutdown it calls o
 
 Every session writes the file, each by reading it, changing it and writing it whole. So that two writing at the same
 moment lose nothing, a write is looked at again a quarter of a second later and made again where another session's
-write took its change back; a file caught half-written is read again, up to four times 150 ms apart. Should it still
-not read then, the session writes it anew from its own change alone, and whatever else it held is lost.
+write took its change back; a file caught half-written is read again, every 150 ms for about ten seconds. Should it
+still not read then, the session writes it anew from what it read of it last, with its change; only what other
+sessions entered since is lost. At its start a session reads its pause and its keep-warm switch again in the same way
+while the file does not read, and shows what the option says until then; a press meanwhile stands.
 
 ## Requirements
 

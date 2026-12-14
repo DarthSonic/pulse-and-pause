@@ -148,7 +148,7 @@ import {
 } from './shutdown'
 
 // Written at every load: which code a session runs, read off the state file on disk.
-const CODE_VERSION = '1.0.0'
+const CODE_VERSION = '1.0.1'
 
 const lastResponseAt = atom({ plugin: 'pulse-and-pause', key: 'lastResponseAt' } as const, null)
 const ttl = atom({ plugin: 'pulse-and-pause', key: 'ttl' } as const, null)
@@ -175,6 +175,8 @@ const pauseTasksLeft = atom({ plugin: 'pulse-and-pause', key: 'pauseTasksLeft' }
 const turnRunning = atom({ plugin: 'pulse-and-pause', key: 'turnRunning' } as const, false)
 const taskList = atom({ plugin: 'pulse-and-pause', key: 'taskList' } as const, [] as TaskEntry[])
 const tasksDoneAt = atom({ plugin: 'pulse-and-pause', key: 'tasksDoneAt' } as const, null)
+// Until when the band names its version, after it loaded (1.0.1).
+const versionShownUntil = atom({ plugin: 'pulse-and-pause', key: 'versionShownUntil' } as const, null)
 const runsSeenAt = atom({ plugin: 'pulse-and-pause', key: 'runsSeenAt' } as const, {} as Record<string, number>)
 const estimateRuleAsked = atom({ plugin: 'pulse-and-pause', key: 'estimateRuleAsked' } as const, false)
 const agentRuns = atom({ plugin: 'pulse-and-pause', key: 'agentRuns' } as const, [] as string[])
@@ -238,7 +240,9 @@ let fallbackLang: Lang = 'en'
 // (handed in by the desktop app „inline“, or by the CLI's own loader), so a pause kept there was gone after a restart
 // that loaded the mod the other way (2026-10-13). Each call spells its path out under the home folder, so the source
 // shows which files the mod touches.
-const SESSIONS_KEEP = 20
+// How many sessions each map keeps, the latest: with keep-warm on by default, a session that fell out of the switched-
+// off ones would come back on, so the cap sits far above the sessions one works with; deleted ones go by pruning (1.0.1).
+const SESSIONS_KEEP = 200
 // The pruning waits so it never holds up the session's start.
 const PRUNE_AFTER_MS = 10_000
 
@@ -273,6 +277,15 @@ const FS_READ_LIMIT = 3.5 * 1024 * 1024
 // The lifetime follows the account's setting, not the session: one a session read within the last day counts as
 // confirmed in another session that cannot read its own (a transcript over the limit), and shows without „?“.
 const CONFIRMED_FOR_MS = 24 * 60 * 60 * 1000
+
+// The band names its version for ten seconds after it loaded: a new session, one resumed (after the app restarted,
+// too), one after /clear, or the mod read anew from its folder (1.0.1, the person's wish). A compaction does not.
+async function showVersion($: EngineInterface): Promise<void> {
+  const at = await $.clock.now()
+  await update($, versionShownUntil, () => at + VERSION_SHOWN_MS)
+  await update($, now, () => at)
+  $.clock.after(VERSION_SHOWN_MS + 500, () => void tick($).catch(() => undefined))
+}
 
 async function tick($: EngineInterface): Promise<void> {
   const at = await $.clock.now()
@@ -946,22 +959,39 @@ async function readStateFile($: EngineInterface): Promise<StateFile> {
   }
 }
 
+// The file as this session last read or wrote it: what stands in for one that stays unreadable (1.0.1).
+let lastReadState: Persisted | null = null
+
+// The file, or while it stays unreadable what this session last read of it (1.0.1; before, nothing at all).
 async function readPersisted($: EngineInterface): Promise<Persisted> {
+  return (await readPersistedOrNull($)) ?? lastReadState ?? {}
+}
+
+// The same, null where the file stays unreadable: what a session start restores waits for a readable one (1.0.1).
+async function readPersistedOrNull($: EngineInterface): Promise<Persisted | null> {
   let found = await readStateFile($)
   // Caught in the middle of another session's write: once more, a moment later.
   if (found.kind === 'unreadable') found = await readStateFile($)
-  return found.kind === 'read' ? found.value : {}
+  if (found.kind === 'read') lastReadState = found.value
+  return found.kind === 'read' ? found.value : found.kind === 'missing' ? {} : null
 }
 
 // Several sessions write the file, each by reading it, changing it and writing it whole (0.9.2). Two that read it at
 // once lose one change: the second write puts back what it read. So each write is looked at again a moment later and
 // made again where its change is gone; a file that does not parse is someone's write under way and is read again
-// rather than written over, until it stays broken through every try. Keys of earlier versions go with the next write.
+// rather than written over. Only one that stays broken for about ten seconds is written anew, from what this session
+// read of it last (1.0.1; before, after half a second and from nothing, which lost every other session's entries when
+// the app started and all sessions wrote at once). Keys of earlier versions go with the next write.
 const WRITE_CHECKS = 3
 const WRITE_CHECK_MS = 250
-const UNREADABLE_TRIES = 4
+const UNREADABLE_TRIES = 66
 const UNREADABLE_RETRY_MS = 150
 const DEAD_KEYS = ['isCollapsed', 'keepAliveSessions']
+
+// How often, and how far apart, a session start reads an unreadable file again for its pause and keep-warm: a little
+// longer than a write waits before it writes a broken file anew, so it reads what that write left (1.0.1).
+const RESTORE_TRIES = UNREADABLE_TRIES + 4
+const RESTORE_RETRY_MS = UNREADABLE_RETRY_MS
 
 const stateText = (value: Persisted): string => `${JSON.stringify(value, null, 2)}\n`
 
@@ -991,8 +1021,11 @@ async function writeStateFile(
     })
     return
   }
-  const before = found.kind === 'read' ? found.value : {}
-  const text = stateText(withoutDeadKeys(change(before)))
+  // Broken through every try: written anew from what this session read last. A missing file starts empty.
+  const before = found.kind === 'read' ? found.value : found.kind === 'unreadable' ? (lastReadState ?? {}) : {}
+  if (found.kind === 'read') lastReadState = found.value
+  const after = withoutDeadKeys(change(before))
+  const text = stateText(after)
   if (found.kind === 'read' && text === stateText(before)) return
   try {
     await $.fs.write(`${home}/.claude/pulse-and-pause/state.json`, text)
@@ -1000,6 +1033,7 @@ async function writeStateFile(
     // Not writable: the value lives in this session's state alone.
     return
   }
+  lastReadState = after
   if (checksLeft > 0) {
     $.clock.after(WRITE_CHECK_MS, () => {
       void writeStateFile($, change, checksLeft - 1, UNREADABLE_TRIES).catch(() => undefined)
@@ -1038,6 +1072,8 @@ const WAITING_NOTICES = new Set(['permission_prompt', 'elicitation_dialog', 'eli
 
 // The module's own: a reload starts them over, and its timers go with the old module.
 let keepWarmByDefault = true
+// Counts the presses of the switch: a restore still waiting for the file gives way to one (1.0.1).
+let keepWarmPresses = 0
 // How long keep-warm goes on for the hour's cache in a session nobody works in (option `keepWarmHours`, 0.10.0).
 let keepWarmHours = 8
 let isNotifying = true
@@ -1046,6 +1082,8 @@ let isShowingTasks = true
 // "7/7 erledigt" and a run's end stand this long (the person, 2026-11-25: five minutes were too long); a redraw is
 // asked for just after, as the band otherwise redraws once a minute.
 const TASKS_DONE_SHOWN_MS = 10_000
+// The band's version stands this long after it loaded, a redraw asked for just after, as for the tasks (1.0.1).
+const VERSION_SHOWN_MS = 10_000
 // What the button does once the sessions are paused (option `shutdownMode`, 0.9.5).
 let shutdownMode: ShutdownMode = 'shutdown'
 let shutdownCheck: Promise<void> | null = null
@@ -1293,6 +1331,7 @@ async function keepWarmTick($: EngineInterface): Promise<void> {
 // The person's switch, for this session alone: kept under its id, so a restart or a resume keeps it; a new session
 // (`/clear` too) starts as the option `keepWarm` says, on unless set to off.
 async function setKeepWarm($: EngineInterface, value: boolean): Promise<void> {
+  keepWarmPresses += 1
   await update($, keepWarm, () => value)
   const at = await $.clock.now()
   if (value) await markActive($, at, false)
@@ -1305,8 +1344,25 @@ async function setKeepWarm($: EngineInterface, value: boolean): Promise<void> {
   }))
 }
 
-async function restoreKeepWarm($: EngineInterface, id: string): Promise<void> {
-  const persisted = await readPersisted($)
+// A file another session is writing just then (every session writes it when the app starts) is read again a little
+// later, as the option says meanwhile; a press in between, or another session after /clear, ends the waiting (1.0.1).
+async function restoreKeepWarm(
+  $: EngineInterface,
+  id: string,
+  triesLeft: number = RESTORE_TRIES,
+  presses: number = keepWarmPresses,
+): Promise<void> {
+  const persisted = await readPersistedOrNull($)
+  if (presses !== keepWarmPresses || (await read($, sessionId)) !== id) return
+  if (persisted === null) {
+    await update($, keepWarm, () => keepWarmByDefault)
+    if (triesLeft > 0) {
+      $.clock.after(RESTORE_RETRY_MS, () => {
+        void restoreKeepWarm($, id, triesLeft - 1, presses).catch(() => undefined)
+      })
+    }
+    return
+  }
   const isOn =
     persisted.keepWarmOffSessions?.[id] !== undefined
       ? false
@@ -2362,10 +2418,21 @@ async function rememberPause($: EngineInterface, at: number | null): Promise<voi
   await writePersisted($, p => ({ ...p, pausedSessions: withSession(p.pausedSessions, id, at) }))
 }
 
-// A session reopened while paused (the app restarted, the session resumed) shows „Weiter“ again.
-async function restorePause($: EngineInterface, id: string): Promise<void> {
+// A session reopened while paused (the app restarted, the session resumed) shows „Weiter“ again. A file another
+// session is writing just then is read again a little later, unless the pause changed or the session did (1.0.1).
+async function restorePause($: EngineInterface, id: string, triesLeft: number = RESTORE_TRIES): Promise<void> {
   if ((await read($, pausePhase)) !== 'running') return
-  const since = (await readPersisted($)).pausedSessions?.[id]
+  const persisted = await readPersistedOrNull($)
+  if ((await read($, pausePhase)) !== 'running' || (await read($, sessionId)) !== id) return
+  if (persisted === null) {
+    if (triesLeft > 0) {
+      $.clock.after(RESTORE_RETRY_MS, () => {
+        void restorePause($, id, triesLeft - 1).catch(() => undefined)
+      })
+    }
+    return
+  }
+  const since = persisted.pausedSessions?.[id]
   if (typeof since !== 'number') return
   const at = await $.clock.now()
   await update($, pausedAt, () => since)
@@ -2507,6 +2574,7 @@ async function noteSessionStart($: EngineInterface, askAbove: number, startInput
   await update($, sessionId, () => startInput.session_id)
   await restorePause($, startInput.session_id)
   await restoreKeepWarm($, startInput.session_id)
+  if (startInput.source !== 'compact') await showVersion($)
   void checkShutdown($).catch(() => undefined)
   // A resumed session says how long ago its last response was: the countdown needs no transcript for it.
   const seconds = startInput.seconds_since_last_response
@@ -2543,6 +2611,7 @@ export const register: Register = (on, options) => {
   stopShutdownTimers()
   pauseToolRegistered = false
   keepWarmStarted = false
+  lastReadState = null
   tickerStarted = false
   heartbeatStarted = false
   sessionsToolRegistered = false
@@ -2581,6 +2650,7 @@ export const register: Register = (on, options) => {
     } else {
       await update($, keepWarm, () => keepWarmByDefault)
     }
+    await showVersion($)
     startTicker($)
     startKeepWarm($)
     startHeartbeat($)
@@ -2922,6 +2992,15 @@ export const register: Register = (on, options) => {
   }).catch((fallbackEngine, fallbackAsk, fallbackNext) => fallbackNext(fallbackAsk))
 
   // After /clear the conversation the pause belonged to is gone. An ended session leaves no sign of life behind.
+  // The desktop app or a phone joining the session (again): the band is drawn anew there, so its version shows for ten
+  // seconds (1.0.1). The desktop app joins a session anew each time one switches to it: a hidden session draws nothing,
+  // and the version shows on the switch (live 2026-12-14). The terminal raises nothing.
+  on('session.attach', async ($, e, next) => {
+    const result = await next(e)
+    await showVersion($).catch(() => undefined)
+    return result
+  })
+
   on('session.end', async ($, e, next) => {
     const result = await next(e)
     // The count of compactions is the conversation's (1.0.0): a new one starts at 0, and one resumed in its place
@@ -3486,15 +3565,27 @@ export const register: Register = (on, options) => {
         {pause}
       </Box>
     )
+    // The top row: in a terminal readings and buttons, in the desktop app the buttons. For ten seconds after the band
+    // loaded its version stands at the right end, dim (1.0.1).
+    const topRow = isTerminal ? (
+      <Box flexDirection="row" gap={2}>
+        {readings}
+        {buttons}
+      </Box>
+    ) : (
+      buttons
+    )
+    const versionUntil = await read($, versionShownUntil)
+    const isVersionShown = versionUntil !== null && at < versionUntil
     return withBelow(
       <Box flexDirection="column">
-        {isTerminal ? (
-          <Box flexDirection="row" gap={2}>
-            {readings}
-            {buttons}
+        {isVersionShown ? (
+          <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap={2}>
+            {topRow}
+            <Text key="version" dimColor>{`v${CODE_VERSION}`}</Text>
           </Box>
         ) : (
-          buttons
+          topRow
         )}
         {isTerminal ? null : readings}
         {bar}

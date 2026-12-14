@@ -64,6 +64,7 @@ und die zeigt **Weiter**.
 | **Sitzungen** | Öffnet eine Seitenleiste mit allen Sitzungen auf dem Rechner, in denen der Mod läuft (unten). |
 | **Pause / Weiter** | Bittet Claude, die Sitzung zu pausieren, und setzt sie fort (unten). |
 | **Shutdown** | Pausiert wie **Pause**, die anderen Sitzungen mit, und fährt den Rechner dann nach 5 Minuten Countdown herunter (unten). Gedimmt, wo sich der Rechner nicht unbeaufsichtigt herunterfahren lässt; ein Klick sagt, was fehlt. |
+| **Version** | Zehn Sekunden lang, nachdem die Leiste geladen wurde, grau oben rechts (`v1.0.1`): in einer neuen Sitzung, einer fortgesetzten (auch nach einem Neustart der App), nach `/clear`, wenn der Mod neu gelesen wurde und beim Wechsel zur Sitzung in der Desktop-App (sie verbindet sich dann neu mit ihr); nach einem Compact nicht. |
 | **Cache-Balken** | Eine eigene Zeile unter der Leiste, über ihre ganze Breite, gefärbt wie die Cache-Restzeit: im Terminal eine Linie in der Mitte der Zeile, in der Desktop-App ein Balken von wenigen Pixeln Höhe. |
 | **Statuszeile** | Unter dem Balken, je Meldung eine Zeile und nur, solange es eine gibt, die dringendste zuerst: der Countdown des Shutdowns, die Pause in Vorbereitung mit den noch laufenden Tasks, wie lange die Sitzung pausiert ist (`Pausiert seit 12 min`), ein Nutzungsfenster ab 80 % (`5-h-Limit 84 % · neu um 15:00`, ab 95 % rot), wie viele Züge es ungefähr noch bis zum Auto-Compact sind, ab zehn (`Auto-Compact in ≈ 6 Zügen`, ab drei gelb; aus dem Median des Wachstums der letzten fünf Züge, sobald es drei gibt, und nur, wo die Sitzung ihre eigene Schwelle meldet), zehn Minuten lang nach jedem Compact der Hauptunterhaltung, Auto-Compact eingeschlossen, die Zahl des Kontexts davor und danach (`Auto-Compact: 367.412 → 41.230 Tokens (−89 %) · zum 2. Mal in dieser Sitzung`, die Zahl ab dem zweiten; sie bleibt bei der Unterhaltung, kommt also beim Fortsetzen zurück, und `/clear` beginnt sie neu; `Compact gelaufen` (`Auto-Compact gelaufen`), wo eine Zahl fehlt), warum Keep-warm wartet, die Prüfung, auf die ein Klick auf Shutdown wartet. |
 
@@ -586,7 +587,7 @@ und meldet keine Hosts an; die Auffrischungen von Keep-warm gehen über den eige
 
 `~/.claude/pulse-and-pause/state.json` hält die pausierten Sitzungen und die Sitzungen, in denen du Keep-warm an-
 oder abgeschaltet hast (je Sitzungs-ID), die zuletzt gesehene Cache-Laufzeit und die zuletzt geladene Fassung. Sie
-behält von beidem höchstens die 20 jüngsten, und zehn Sekunden nach einem Sitzungsstart fällt heraus, was sie von
+behält von beidem höchstens die 200 jüngsten, und zehn Sekunden nach einem Sitzungsstart fällt heraus, was sie von
 gelöschten Sitzungen hält (kein Transkript mehr unter `~/.claude/projects/`); im Zweifel bleibt alles stehen. Sie hält
 außerdem je Arbeitsordner fest, wann dort die Frage des **!** gestellt wurde oder ein Lauf eine Schätzung trug
 (`estimateRuleAsked`, `estimateSeen`), damit das **!** dort nicht wiederkommt; diese Einträge behält sie ohne solche
@@ -604,8 +605,10 @@ schreiben darf sie nur die Sitzung, die sie angelegt hat.
 Jede Sitzung schreibt die Datei, indem sie sie liest, ändert und ganz neu schreibt. Damit zwei, die im selben Moment
 schreiben, nichts verlieren, wird ein Schreiben eine Viertelsekunde später noch einmal angesehen und wiederholt, wo das
 Schreiben einer anderen Sitzung die Änderung zurückgenommen hat; eine gerade halb geschriebene Datei wird erneut
-gelesen, bis zu viermal im Abstand von 150 ms. Ist sie dann noch nicht lesbar, schreibt die Sitzung sie allein aus
-ihrer eigenen Änderung neu, und alles andere darin ist verloren.
+gelesen, alle 150 ms, etwa zehn Sekunden lang. Ist sie dann noch nicht lesbar, schreibt die Sitzung sie neu, aus dem,
+was sie zuletzt darin gelesen hat, und ihrer Änderung; verloren ist nur, was andere Sitzungen seitdem eingetragen
+haben. Beim Start liest eine Sitzung ihre Pause und ihren Keep-warm-Schalter ebenso nach, solange die Datei nicht
+lesbar ist, und zeigt bis dahin, was die Option sagt; ein Klick in der Zwischenzeit gilt.
 
 ## Voraussetzungen
 
