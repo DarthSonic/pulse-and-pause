@@ -2,6 +2,12 @@
 
 Versions from 0.9.0 on carry a git tag `v<version>`; earlier versions have none.
 
+## 1.1.1 — 2026-12-15
+
+- **A shorter switch, so the readings fit in one row:** in the desktop app the checkbox reads “Keep warm” (German
+  „Warm halten“) instead of “Keep cache warm”, and its count “(2×)” instead of “(refreshed 2×)”: with a count, the
+  row's end, the context's threshold, had been cut off. The terminal's `[✓] Keep-warm ↻2` stays.
+
 ## 1.1.0 — 2026-12-15
 
 - **The plan's limits in a row of their own:** the 5 hours, the week and, in the desktop app, each model's week

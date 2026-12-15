@@ -2006,7 +2006,7 @@ describe('the state file, shared by sessions', () => {
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
     await $.classic.SessionStart({ source: 'resume', session_id: 'r1' })
     // Another session's write is still under way: meanwhile the session starts as the option says.
-    const label = options.isColdByDefault ? '☐ Cache warm halten' : '☑ Cache warm halten'
+    const label = options.isColdByDefault ? '☐ Warm halten' : '☑ Warm halten'
     expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe(label)
     return { clock, files, ui }
   }
@@ -2015,7 +2015,7 @@ describe('the state file, shared by sessions', () => {
     const { clock, files, ui } = await startedHalfWritten($, on, { isColdByDefault: false })
     files[STATE] = JSON.stringify({ keepWarmOffSessions: { r1: 5 }, pausedSessions: { r1: 6 } })
     await clock.advance(400)
-    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☐ Cache warm halten')
+    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☐ Warm halten')
     expect(await ui.find({ key: 'resume' })).toBeDefined()
     await ui.unmount()
   })
@@ -2025,17 +2025,17 @@ describe('the state file, shared by sessions', () => {
     await clock.advance(3_000)
     files[STATE] = JSON.stringify({ keepWarmOffSessions: { r1: 5 } })
     await clock.advance(400)
-    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☐ Cache warm halten')
+    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☐ Warm halten')
     await ui.unmount()
   })
 
   test('a press while the start waits for the file stands: the later read does not take it back', DE_COLD, async ($, on) => {
     const { clock, files, ui } = await startedHalfWritten($, on, { isColdByDefault: true })
     await ui.press({ key: 'keep-warm' })
-    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☑ Cache warm halten')
+    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☑ Warm halten')
     files[STATE] = JSON.stringify({ keepWarmOffSessions: { r1: 5 } })
     await clock.advance(400)
-    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☑ Cache warm halten')
+    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☑ Warm halten')
     expect(state(files).keepWarmSessions).toEqual({ r1: AT })
     expect(state(files).keepWarmOffSessions).toEqual({})
     await ui.unmount()
@@ -2178,7 +2178,7 @@ describe('keep-warm', () => {
     expect(JSON.parse(files[STATE] ?? '{}').keepWarmSessions).toEqual({ s1: START })
     const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' })
     // Spelled out in the desktop app (0.10.0).
-    expect((await desktop.find({ key: 'keep-warm' }))?.props.label).toBe('☑ Cache warm halten')
+    expect((await desktop.find({ key: 'keep-warm' }))?.props.label).toBe('☑ Warm halten')
     await desktop.press({ key: 'keep-warm' })
     expect(JSON.parse(files[STATE] ?? '{}').keepWarmSessions).toEqual({})
     expect(JSON.parse(files[STATE] ?? '{}').keepWarmOffSessions).toEqual({ s1: START })
@@ -2569,7 +2569,7 @@ describe('keep-warm', () => {
     // No status row for it: the person needs none (2026-11-09).
     expect(await ui.find({ type: 'Text', text: /^Keep-warm: Weitermachen/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /^Cache noch 60 min/ })).toBeDefined()
-    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☑ Cache warm halten (1× aufgefrischt)')
+    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toBe('☑ Warm halten (1×)')
 
     await clock.advance(55 * MIN)
     expect(asked.prompts.length).toBe(2)
@@ -2848,7 +2848,7 @@ describe('keep-warm', () => {
     // What the unused refreshes cost (0.10.0): 11 × (150.000 × 0,1 + 30 + 2 × 5).
     expect(asked.logs.at(-1)).toContain('11 Auffrischungen kosteten so viel wie 165.440 Input-Tokens')
     // The checkbox stays as the person set it.
-    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toMatch(/^☑ Cache warm halten/)
+    expect((await ui.find({ key: 'keep-warm' }))?.props.label).toMatch(/^☑ Warm halten/)
     await ui.unmount()
   })
 
