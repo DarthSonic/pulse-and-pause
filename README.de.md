@@ -9,7 +9,7 @@
 
 *Bis 0.12.7 hieß der Mod `cache-weather-and-pause-resume`.*
 
-![pulse-and-pause, als Icon eine Pulslinie, die in ein Pause-Zeichen läuft; englisch: der Puls jeder Sitzung in einer Leiste und die geregelte Aufforderung an Claude, zu pausieren oder herunterzufahren — Aufgaben und Läufe, alle Sitzungen, Kontext-Wetter, Nutzungslimits, Pause / Weiter, Shutdown, Standby oder Ruhezustand, der Prompt-Cache mit Keep-warm, Compact. In der Desktop-App die Zeilen unter dem Balken: 2 von 5 Aufgaben erledigt, Writing tests seit 4 Minuten, eine Testsuite nach ihrer Schätzung zu etwa 63 % durch und ein Subagent seit 2 Minuten bei der Arbeit; darunter die Leiste im Terminal](docs/social-preview.png)
+![pulse-and-pause, als Icon eine Pulslinie, die in ein Pause-Zeichen läuft; englisch: der Puls jeder Sitzung in einer Leiste und die geregelte Aufforderung an Claude, zu pausieren oder herunterzufahren — Aufgaben und Läufe, alle Sitzungen, Kontext und Auto-Compact, Nutzungslimits für 5 Stunden, Woche und Fable, Pause / Weiter, Shutdown, Standby oder Ruhezustand, der Prompt-Cache mit Keep-warm, Compact. Die Leiste in der Desktop-App: Compact hervorgehoben; ein grüner Ring mit Cache noch 40 Minuten und Treffer 100 %, „Keep cache warm“ gesetzt, ein roter Ring mit Kontext 89 % bei Auto-Compact ab 95 %; die Limits, jedes mit grünem Ring: 5 h 9 %, neu um 19:00, Woche 51 %, Fable 23 %, beide neu Samstag 21:00; dann 2 von 5 Aufgaben erledigt, Writing tests seit 4 Minuten, eine Testsuite nach ihrer Schätzung zu etwa 63 % durch und ein Subagent seit 2 Minuten bei der Arbeit. Darunter die Leiste in Windows Terminal, mit ihren Kreisen und ihrer Limit-Zeile](docs/social-preview.png)
 
 > [!TIP]
 > **Kostenlos und Open Source.** Spart dir die Leiste Zeit oder Cache, kannst du ihre Weiterentwicklung unterstützen:
@@ -20,7 +20,8 @@ Ein Mod für [Claude Code](https://code.claude.com), wenn du weg musst. **Pause*
 bringen, den Stand sichern und warten, in dieser Sitzung oder in allen, bis du **Weiter** drückst. **Shutdown**
 pausiert sie ebenso und fährt danach den Rechner herunter oder schickt ihn in den Standby oder Ruhezustand. Dazu zeigt
 eine schmale Leiste direkt über dem Eingabefeld, wie warm der Prompt-Cache noch ist, mit einem Haken **Keep-warm**, der
-ihn kurz vor Ablauf auffrischt, und wie voll der Kontext, mit einem **Compact**-Knopf und einer Übersicht aller
+ihn kurz vor Ablauf auffrischt, wie voll der Kontext ist, mit einem **Compact**-Knopf, wie viel von den Limits des
+Abos verbraucht ist (die 5 Stunden, die Woche, in der Desktop-App auch Fables Woche), und eine Übersicht aller
 Sitzungen.
 
 ## Beispiele
@@ -33,8 +34,8 @@ Sitzungen.
    `Cache 12 m`. Schickst du deine nächste Nachricht, bevor dort „abgelaufen“ steht, liest die Anfrage die Unterhaltung
    aus dem Cache, statt alles neu zu schreiben und zu bezahlen; der Anteil hinter dem Schrägstrich (`Cache 12 m / 98 %`)
    zeigt, wie viel aus dem Cache kam.
-3. **Verdichten, wann es dir passt.** Das Wetter wird ⛈️, wenn der Kontext der Auto-Compact-Schwelle nahekommt
-   (`Ctx 87 % / 97 %`). Drück **Compact** zwischen zwei Aufgaben, statt ein Auto-Compact mitten in eine geraten zu
+3. **Verdichten, wann es dir passt.** Die Anzeige des Kontexts füllt sich und wird rot, wenn er der
+   Auto-Compact-Schwelle nahekommt (`Ctx 87 % / 97 %`). Drück **Compact** zwischen zwei Aufgaben, statt ein Auto-Compact mitten in eine geraten zu
    lassen; danach schreibt die Leiste die Zusammenfassung ins Log, mit der Claude weitermacht.
 4. **Den Cache durch einen langen Lauf oder eine Pause warm halten.** Claude wartet auf einen Build, der 70 Minuten
    dauert, oder du bist in einer Besprechung. **Keep-warm**, standardmäßig an, frischt den Cache kurz vor Ablauf auf,
@@ -50,23 +51,23 @@ und die zeigt **Weiter**.
 
 ## Was die Leiste zeigt
 
-![Die Leiste im Terminal, englisch: Cache noch 59 Minuten, Trefferquote 100 %, Keep-warm gesetzt, Sonne bei 6 % einer Schwelle von 97 %, Compact, Sessions, Pause und Shutdown; darunter der grüne Cache-Balken über die Breite der Leiste](docs/band-terminal.png)
+![Die Leiste in Windows Terminal, englisch: ein voller grüner Kreis mit Cache noch 59 Minuten und Treffer 99 %, Keep-warm gesetzt, ein grüner Viertelkreis mit Kontext 22 % einer Schwelle von 92 %, dann Compact, Sessions, Pause und Shutdown; in der zweiten Zeile die Limits, die Claude Code selbst meldet: 5h 13 %, neu um 19:00, mit Viertelkreis, Wk 51 %, neu Samstag 21:00, mit Halbkreis](docs/band-terminal.png)
 
-![Die Leiste in der Claude-Desktop-App, englisch: oben die Knöpfe Compact, Sessions, Pause und Shutdown; darunter Cache noch 55 Minuten, Treffer 100 %, „Keep cache warm“ gesetzt, Sonne, Kontext 28 % bei Auto-Compact ab 97 %; darunter der grüne Cache-Balken](docs/band-desktop.png)
+![Die Leiste in der Claude-Desktop-App, englisch: oben die Knöpfe Compact (hervorgehoben, weil der Kontext dem Auto-Compact nahe ist), Sessions, Pause und Shutdown; darunter ein grüner, fast voller Ring mit Cache noch 57 Minuten und Treffer 100 %, „Keep cache warm“ gesetzt und ein roter Ring mit Kontext 78 % bei Auto-Compact ab 92 %; in der dritten Zeile die Limits, jedes mit grünem Ring: 5 h 9 %, neu um 19:00, Woche 51 %, Fable 23 %, beide neu Samstag 21:00](docs/band-desktop.png)
 
 | Teil | Was er zeigt |
 | --- | --- |
+| **Anzeigen** (1.1.0) | Vor jedem Wert eine kleine Anzeige: Cache, Kontext und jedes Limit. In der Desktop-App, in VS Code und auf dem Handy ein Ring, der sich von oben im Uhrzeigersinn füllt; im Terminal ein Kreis in Vierteln, ○ ◔ ◑ ◕ ● (Zeichen ohne Emoji-Darstellung, eine Spalte breit, so gemessen in Windows Terminal, außer ein Terminal zeichnet ostasiatische Zeichen „mehrdeutiger Breite“ breit; Cascadia Mono und Cascadia Code haben alle fünf, Consolas nur ○ und ●, den Rest aus einer Ersatzschrift). Jede ist nach ihren Grenzen gefärbt, überall gleich; grau und leer, solange noch nichts bekannt ist. |
 | **Cache** | Restzeit des Prompt-Caches in Minuten ab der letzten Antwort oder Auffrischung durch Keep-warm; grün, ab 60 % Rest gelb, ab 20 % rot, bei 0 „abgelaufen“. Jede Minute neu gezeichnet. Dahinter die Trefferquote: der Anteil der Input-Tokens der letzten Antwort, der aus dem Cache kam (`Cache noch 42 min · Treffer 98 %` in der Desktop-App, `Cache 42 m / 98 %` im Terminal). |
 | **Keep-warm** | Ein Haken, in der Desktop-App „☐ / ☑ Cache warm halten“, im Terminal `[ ]` / `[✓] Keep-warm`, standardmäßig gesetzt: frischt den Cache kurz vor Ablauf auf (unten). „(2× aufgefrischt)“, im Terminal `↻2`, zählt die Auffrischungen seit der letzten Anfrage; warum Keep-warm wartet, wenn es wartet, steht in der Statuszeile. |
-| **Wetter** | ☀️ bis zur Hälfte der Auto-Compact-Schwelle, 🌧️ bis 80 % davon, ⛈️ darüber. Im Terminal ☼ (gelb), ≋ (hellblau) und ↯ (rot). |
-| **Kontext** | Füllung des Kontexts in Prozent und die Auto-Compact-Schwelle (`Kontext 5 % · Auto-Compact bei 97 %` in der Desktop-App, `Ctx 5 % / 97 %` im Terminal; „ca. 83 %“, im Terminal `83 %*` = Ersatzwert, wenn die Sitzung keine meldet). |
-| **Compact** | Wie `/compact`; bei ⛈️ hervorgehoben. In der Desktop-App oder während Claude arbeitet wird `/compact` eingereiht. Blass, solange er nichts bewirken würde, und ein Druck sagt dann nur, warum: `Compact …`, während die Unterhaltung verdichtet wird (vom Knopf, per getipptem `/compact` oder Auto-Compact), `Compact eingereiht`, bis das eingereihte `/compact` startet, `Compact ✓` nach einem Compact oder `/clear`, bis ein Zug gelaufen ist. |
+| **Kontext** | Füllung des Kontexts in Prozent und die Auto-Compact-Schwelle (`Kontext 5 % · Auto-Compact bei 97 %` in der Desktop-App, `Ctx 5 % / 97 %` im Terminal; „ca. 83 %“, im Terminal `83 %*` = Ersatzwert, wenn die Sitzung keine meldet). Die Anzeige füllt sich gegen die Schwelle: voll beim Auto-Compact, grün bis zur Hälfte davon, gelb bis 80 % davon, rot darüber (wo vor 1.1.0 das Wetter ☀️ 🌧️ ⛈️ umschlug). |
+| **Compact** | Wie `/compact`; hervorgehoben, solange die Anzeige des Kontexts rot ist. In der Desktop-App oder während Claude arbeitet wird `/compact` eingereiht. Blass, solange er nichts bewirken würde, und ein Druck sagt dann nur, warum: `Compact …`, während die Unterhaltung verdichtet wird (vom Knopf, per getipptem `/compact` oder Auto-Compact), `Compact eingereiht`, bis das eingereihte `/compact` startet, `Compact ✓` nach einem Compact oder `/clear`, bis ein Zug gelaufen ist. |
 | **Sitzungen** | Öffnet eine Seitenleiste mit allen Sitzungen auf dem Rechner, in denen der Mod läuft (unten). |
 | **Pause / Weiter** | Bittet Claude, die Sitzung zu pausieren, und setzt sie fort (unten). |
 | **Shutdown** | Pausiert wie **Pause**, die anderen Sitzungen mit, und fährt den Rechner dann nach 5 Minuten Countdown herunter (unten). Gedimmt, wo sich der Rechner nicht unbeaufsichtigt herunterfahren lässt; ein Klick sagt, was fehlt. |
-| **Version** | Zehn Sekunden lang, nachdem die Leiste geladen wurde, grau oben rechts (`v1.0.1`): in einer neuen Sitzung, einer fortgesetzten (auch nach einem Neustart der App), nach `/clear`, wenn der Mod neu gelesen wurde und beim Wechsel zur Sitzung in der Desktop-App (sie verbindet sich dann neu mit ihr); nach einem Compact nicht. |
-| **Cache-Balken** | Eine eigene Zeile unter der Leiste, über ihre ganze Breite, gefärbt wie die Cache-Restzeit: im Terminal eine Linie in der Mitte der Zeile, in der Desktop-App ein Balken von wenigen Pixeln Höhe. |
-| **Statuszeile** | Unter dem Balken, je Meldung eine Zeile und nur, solange es eine gibt, die dringendste zuerst: der Countdown des Shutdowns, die Pause in Vorbereitung mit den noch laufenden Tasks, wie lange die Sitzung pausiert ist (`Pausiert seit 12 min`), ein Nutzungsfenster ab 80 % (`5-h-Limit 84 % · neu um 15:00`, ab 95 % rot), wie viele Züge es ungefähr noch bis zum Auto-Compact sind, ab zehn (`Auto-Compact in ≈ 6 Zügen`, ab drei gelb; aus dem Median des Wachstums der letzten fünf Züge, sobald es drei gibt, und nur, wo die Sitzung ihre eigene Schwelle meldet), zehn Minuten lang nach jedem Compact der Hauptunterhaltung, Auto-Compact eingeschlossen, die Zahl des Kontexts davor und danach (`Auto-Compact: 367.412 → 41.230 Tokens (−89 %) · zum 2. Mal in dieser Sitzung`, die Zahl ab dem zweiten; sie bleibt bei der Unterhaltung, kommt also beim Fortsetzen zurück, und `/clear` beginnt sie neu; `Compact gelaufen` (`Auto-Compact gelaufen`), wo eine Zahl fehlt), warum Keep-warm wartet, die Prüfung, auf die ein Klick auf Shutdown wartet. |
+| **Version** | Zehn Sekunden lang, nachdem die Leiste geladen wurde, grau oben rechts (`v1.1.0`): in einer neuen Sitzung, einer fortgesetzten (auch nach einem Neustart der App), nach `/clear`, wenn der Mod neu gelesen wurde und beim Wechsel zur Sitzung in der Desktop-App (sie verbindet sich dann neu mit ihr); nach einem Compact nicht. |
+| **Limits** (1.1.0) | Eine eigene Zeile unter den Werten, mit den Nutzungsfenstern des Abos und wann sie neu beginnen: `5 h 67 % · neu um 14:00  Woche 50 %  Fable 23 % · beide neu Sa 21:00` (im Terminal `5h 67 % →14:00  Wo 50 %  Fable 23 % →Sa 21:00`). Fenster, die zur selben Minute neu beginnen, nennen die Zeit einmal, hinter dem letzten von ihnen. Grün, ab 80 % gelb, ab 95 % rot; die Worte bleiben in der Grundfarbe, bis es gelb wird. In der Desktop-App kommen die Zahlen von der App selbst, die 5 Stunden, die Woche und die Woche jedes Modells (unten); sonst aus den Werten von Claude Code, die 5 Stunden und die Woche. Option `usageLimits`: `always`, `warn` (erst ab 80 %) oder `off`. Ohne Abo keine Zeile. |
+| **Statuszeile** | Unter den Limits, je Meldung eine Zeile und nur, solange es eine gibt, die dringendste zuerst: der Countdown des Shutdowns, die Pause in Vorbereitung mit den noch laufenden Tasks, wie lange die Sitzung pausiert ist (`Pausiert seit 12 min`), wie viele Züge es ungefähr noch bis zum Auto-Compact sind, ab zehn (`Auto-Compact in ≈ 6 Zügen`, ab drei gelb; aus dem Median des Wachstums der letzten fünf Züge, sobald es drei gibt, und nur, wo die Sitzung ihre eigene Schwelle meldet), zehn Minuten lang nach jedem Compact der Hauptunterhaltung, Auto-Compact eingeschlossen, die Zahl des Kontexts davor und danach (`Auto-Compact: 367.412 → 41.230 Tokens (−89 %) · zum 2. Mal in dieser Sitzung`, die Zahl ab dem zweiten; sie bleibt bei der Unterhaltung, kommt also beim Fortsetzen zurück, und `/clear` beginnt sie neu; `Compact gelaufen` (`Auto-Compact gelaufen`), wo eine Zahl fehlt), warum Keep-warm wartet, die Prüfung, auf die ein Klick auf Shutdown wartet. |
 
 **Eingeklappte Leiste** (ab Claude Code 2.1.330, ctrl+x ctrl+a oder `[-]`): Dann ist nichts von ihr zu sehen, also
 nennt die Statuszeile von Claude Code solange, was nicht untergehen darf: einen Shutdown im Countdown, im Warten oder
@@ -74,7 +75,7 @@ geplant („Shutdown in 42 s · Leiste aufklappen zum Abbrechen“), oder die Pa
 aufklappen für Weiter“). Aufgeklappt verschwindet die Zeile.
 
 **Aufgaben-Zeilen** (Option `taskProgress`): Solange Claude eine Aufgabenliste abarbeitet (seine Aufgaben-Werkzeuge
-oder der Plan der Desktop-App), zeigt eine Zeile unter dem Balken, so wie Claude die Liste führt, wie viele Aufgaben
+oder der Plan der Desktop-App), zeigt eine Zeile in der Leiste, so wie Claude die Liste führt, wie viele Aufgaben
 erledigt sind, welche gerade läuft und seit wann (`▰▰▱▱▱ 2/5 erledigt · Schreibe Tests · seit 4 min`), und `5/5
 erledigt` noch zehn Sekunden, wenn alle fertig sind. Darunter hat jeder laufende Lauf eine eigene Zeile, bis zu drei,
 in der Reihenfolge, in der der Mod sie starten sah, und eine weitere Zeile zählt die übrigen (`+2 weitere Läufe`): die
@@ -107,12 +108,12 @@ In der Desktop-App ist jeder Knopf ein einfarbiges Icon mit seinem Wort: ⇲ Com
 ⏻ Shutdown (⏾ Standby, ❄ Ruhezustand), ✕ Abbrechen, in einer eigenen Zeile über den Werten. Ein Terminal zeigt nur die
 Worte, in der Zeile der Werte.
 
-Kurz vor dem Ablauf werden Cache-Zeit und Balken rot; ist der Cache abgelaufen, sind Trefferquote und Kontext bis zur
-nächsten Antwort ausgeblendet: Sie beschreiben dann eine Anfrage, die nicht mehr aus dem Cache liest.
+Kurz vor dem Ablauf werden Cache-Zeit und Anzeige rot; ist der Cache abgelaufen, sind Trefferquote und Kontext (samt
+seiner Anzeige) bis zur nächsten Antwort ausgeblendet: Sie beschreiben dann eine Anfrage, die nicht mehr aus dem Cache liest.
 
-![Die Leiste kurz vor dem Ablauf des Caches, englisch, „Keep cache warm“ ohne Haken: „Cache 4 min left“ in Rot, der Cache-Balken fast leer und rot](docs/band-expiring.png)
+![Die Leiste kurz vor dem Ablauf des Caches, englisch, „Keep cache warm“ ohne Haken: „Cache 5 min left“ in Rot neben einem fast leeren roten Ring; Kontext 11 % bei einer Schwelle von 97 % neben einem grünen Ring; darunter die Limits: 5 h 12 %, neu um 19:00, Woche 52 %, Fable 23 %, beide neu Samstag 21:00](docs/band-expiring.png)
 
-![Die Leiste mit abgelaufenem Cache, englisch: „Cache expired“ in Rot, Trefferquote und Kontext ausgeblendet, der Cache-Balken leer](docs/band-expired.png)
+![Die Leiste mit abgelaufenem Cache, englisch, „Keep cache warm“ ohne Haken: „Cache expired“ in Rot neben einem leeren Ring, Trefferquote und Kontext samt Ring ausgeblendet; darunter die Limits: 5 h 11 %, neu um 19:00, Woche 52 %, Fable 23 %, beide neu Samstag 21:00](docs/band-expired.png)
 
 Im Terminal zeigt die Leiste schmale Zeichen statt Emoji: Terminals zählen die Breite eines Emoji auf ihre eigene Art
 (manche eine Spalte, Claude Code zwei), und die Leiste behielte sonst Reste eines früheren Bilds. Die Desktop-App
@@ -130,7 +131,7 @@ eingeschlossen, sagt es die Statuszeile zehn Minuten lang (1.0.0).
 | Pause in Vorbereitung | `Weiter`; Statuszeile `⏳ Pause wird vorbereitet … · 2 Tasks laufen noch` (`❚❚` im Terminal) | Claude lässt Laufendes zu Ende laufen, fragt bei langen Tasks nach und sichert den Stand. **Weiter** oder getipptes „weitermachen“ nimmt die Bitte zurück. |
 | pausiert | `Weiter`; Statuszeile `Pausiert seit 12 min` | Claude wartet. Ein Klick schickt „weitermachen“, genau wie getippt. |
 
-![Die Leiste in der Pause, in der Desktop-App, englisch: Resume (Weiter, hervorgehoben) zwischen Sessions und Shutdown; unter dem Cache-Balken die Statuszeile „Paused for 7 min“ (pausiert seit 7 Minuten)](docs/band-paused.png)
+![Die Leiste in der Pause, in der Desktop-App, englisch: Resume (Weiter, hervorgehoben) zwischen Sessions und Shutdown, Compact ebenfalls hervorgehoben; „Cache expired“ in Rot neben einem leeren Ring, „Keep cache warm“ ohne Haken; die Limits: 5 h 11 %, neu um 19:00, Woche 52 %, Fable 23 %, beide neu Samstag 21:00; darunter die Statuszeile „Paused for 12 h 42 min“ (pausiert seit 12 Stunden 42 Minuten)](docs/band-paused.png)
 
 Tippen geht auch: eine Nachricht, die nur „pausieren“ (oder „pause“) ist, pausiert; eine, die mit „weitermachen“ (oder
 „continue“, „resume“) beginnt, setzt fort. Beide Sprachen werden verstanden, egal in welcher der Mod gerade spricht.
@@ -282,9 +283,10 @@ Keep-warm und ihr Modell).
 **Die Übersicht.** Der Knopf **Sitzungen** (⧉ in der Desktop-App) öffnet eine Seitenleiste mit jeder von ihnen, diese
 Sitzung zuerst: ihr Zustand (arbeitet seit 12 min, pausiert seit 3 min, untätig, wartet auf eine Freigabe),
 `Ctx 42 % / 97 %`, die Restzeit des Caches, Keep-warm, das Modell und die Läufe im Hintergrund; darüber die
-Nutzungsfenster eines Abos. Sie zeigt nur an; Pause und Shutdown über Sitzungen laufen über die Leiste, wie unten.
+Nutzungsfenster eines Abos, alle, gleich was die Option `usageLimits` sagt (in der Desktop-App mit der Woche jedes
+Modells). Sie zeigt nur an; Pause und Shutdown über Sitzungen laufen über die Leiste, wie unten.
 
-![Die Sitzungsübersicht in der Desktop-App, englisch: oben die Nutzungsfenster (5-h-Limit 11 %, 7-Tage-Limit 24 %, jeweils mit dem Zeitpunkt, zu dem es neu beginnt); darunter vier Sitzungen: diese und eine weitere untätig, eine wartet auf eine Freigabe oder Antwort und hat Läufe im Hintergrund, eine ist seit 104 Stunden pausiert; jede mit Kontext gegen ihre Schwelle, ihrem Cache (Restzeit oder abgelaufen) und Keep-warm, die drei nicht pausierten auch mit Modell](docs/sessions-pane.png)
+![Die Sitzungsübersicht in der Desktop-App, englisch: oben die Nutzungsfenster (5-h-Limit 11 %, Wochenlimit 52 %, Fable-Wochenlimit 23 %, jeweils mit dem Zeitpunkt, zu dem es neu beginnt); darunter zehn Sitzungen: diese arbeitet seit 1 Minute, fünf sind untätig (zwei mit abgelaufenem Cache, eine mit Läufen im Hintergrund), vier seit 12 Stunden 40 Minuten pausiert; jede mit Kontext gegen ihre Schwelle, ihrem Cache (Restzeit oder abgelaufen) und Keep-warm, die mit warmem Cache auch mit Modell](docs/sessions-pane.png)
 
 - **Pause** bleibt bei der eigenen Sitzung, solange du nichts anderes sagst. Arbeiten andere Sitzungen gerade, nennt
   die Pause-Bitte sie, und Claude fragt einmal, in derselben Rückfrage wie zu seinen langen Tasks: nur diese Sitzung
@@ -358,11 +360,12 @@ Cache kurz vor Ablauf auf:
   einem Wechsel ein Cache, der noch warm war, sagt eine Zeile, was das neue Schreiben kostet: die Tokens und die eigene
   Schätzung von Claude Code („Modellwechsel auf claude-sonnet-5-5: … schreibt 180.000 Tokens neu in den Cache, ≈ 0,72 $
   (Listenpreis)“).
-- **Wenn das Kontingent knapp wird:** Keep-warm frischt nichts mehr auf, sobald ein Nutzungsfenster, das Claude Code
-  meldet, bei 90 % oder mehr steht (das 5-Stunden- oder 7-Tage-Fenster eines Abos oder das Ausgabenlimit eines
-  Gateways; „Keep-warm: hält an, Kontingent bei 92 %“), damit es nicht den Rest verbraucht, und macht von selbst
-  weiter, wenn das Fenster zurückgesetzt ist. Die Statuszeile zeigt jedes Fenster ab 80 %, mit der Uhrzeit, zu der es
-  neu beginnt, wo Claude Code eine nennt; eine Sitzung, die kein Fenster meldet, etwa mit API-Schlüssel, zeigt keins.
+- **Wenn das Kontingent knapp wird:** Keep-warm frischt nichts mehr auf, sobald ein Nutzungsfenster bei 90 % oder
+  mehr steht (das 5-Stunden- oder Wochenfenster eines Abos oder das Ausgabenlimit eines Gateways; „Keep-warm: hält an,
+  Kontingent bei 92 %“), damit es nicht den Rest verbraucht, und macht von selbst weiter, wenn das Fenster
+  zurückgesetzt ist. Die Woche eines Modells (1.1.0, in der Desktop-App: die von Fable) zählt nur, wo die Sitzung
+  dieses Modell nutzt. Die Limit-Zeile zeigt jedes Fenster mit der Uhrzeit, zu der es neu beginnt, wo eine bekannt ist;
+  eine Sitzung, die kein Fenster meldet, etwa mit API-Schlüssel, zeigt keins.
 - **Nur beantwortete Anfragen zählen:** Eine fehlgeschlagene hat nichts aus dem Cache gelesen und setzt nichts zurück.
 - **Standardmäßig an, dann schaltest nur du:** Eine neue Sitzung startet mit gesetztem Haken (mit der Option `keepWarm`
   auf `off` ohne). Der Mod setzt oder löscht ihn nie; deine Wahl gilt für diese Sitzung: Ein Neustart oder Fortsetzen
@@ -410,6 +413,7 @@ Zustandsdatei (`~/.claude/cache-wetter/`) wird nicht übernommen und kann weg.
 | `keepWarmHours` | `8` | Wie lange Keep-warm beim 1-Stunden-Cache in einer Sitzung weiterläuft, in der niemand arbeitet: 1 bis 18 Stunden. Bis 18 kostet eine Auffrischung weniger als ein Neuaufbau (ein Zehntel des Input-Preises oder weniger, bei Opus 5.5 ein Zwanzigstel, gegen das Doppelte); etwa 16 hält ihn über Nacht warm. Der 5-Minuten-Cache bleibt bei 45 Minuten. |
 | `notifications` | `on` | Eine Benachrichtigung, wenn der Shutdown-Countdown startet; `off` schickt keine. |
 | `taskProgress` | `on` | Die Aufgaben-Zeilen: Claudes Aufgabenliste oder Plan und die laufenden Läufe; `off` zeigt keine und liest keine Aufgabenliste und keinen Plan; die Hintergrund-Läufe, die der Stop-Hook meldet, liest der Mod weiter, für die Pause und die anderen Sitzungen. |
+| `usageLimits` | `always` | Die Limit-Zeile (1.1.0): `always` jedes Fenster, `warn` nur die ab 80 %, `off` keins. Gelesen werden die Fenster so oder so: Keep-warm hält bei 90 % an, und die Sitzungsübersicht nennt sie alle. |
 | `shutdownMode` | `shutdown` | Was der Shutdown-Knopf tut: `shutdown`, `sleep` (Standby) oder `hibernate` (Ruhezustand); der Knopf heißt danach. |
 
 Setzen mit `/plugin configure pulse-and-pause@darthsonic` oder in `~/.claude/settings.json`:
@@ -442,6 +446,13 @@ zusammen.
 - **Trefferquote und Zeitpunkt der letzten Antwort:** aus jeder Modellanfrage der Hauptunterhaltung; in einer
   fortgesetzten Sitzung bis zur ersten Anfrage aus der Meldung des Sitzungsstarts, wie lange die letzte Antwort her ist.
 - **Kontext und Schwelle:** `$.session.usage()`; die Schwelle aus der lokalen Schätzung (keine API-Anfrage).
+- **Nutzungslimits (1.1.0):** in der Desktop-App vom eigenen MCP-Server der App, `ccd_session_mgmt`, Werkzeug
+  `get_usage`: die Zahlen ihrer Nutzungsanzeige, die 5 Stunden, die Woche und die Woche jedes Modells, jeweils mit dem
+  Zeitpunkt, zu dem es neu beginnt. Gefragt beim Start der Sitzung, alle fünf Minuten, wenn sich ein Wert von Claude
+  Code um einen ganzen Punkt bewegt, und einmal, nachdem ein Fenster neu begonnen hat: Andere Sitzungen, claude.ai und
+  das Handy verbrauchen dieselben Limits. Wo es diesen Server nicht gibt (Claude Code im Terminal) oder er elf Minuten
+  nicht geantwortet hat, gelten die Werte von Claude Code selbst, die 5 Stunden und die Woche, wie die letzte Antwort
+  sie gemeldet hat.
 
 ## Was der Mod auf deinem Rechner tut
 
@@ -449,8 +460,9 @@ Ein unabhängiger Katalog, [awesome-claude-code-mods](https://mods.aidojo.si/mod
 [![reach](https://raw.githubusercontent.com/karanb192/awesome-claude-code-mods/main/badges/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume-reach.svg)](https://mods.aidojo.si/mods/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume/)
 [![validates](https://raw.githubusercontent.com/karanb192/awesome-claude-code-mods/main/badges/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume-validates.svg)](https://mods.aidojo.si/mods/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume/)
 
-pulse-and-pause stellt selbst keine Netzwerk-Anfragen, außer den Auffrischungen von Keep-warm, und startet
-Programme nur für den Shutdown-Knopf (unten). Was er Claude übergibt, kommt wie alles, was du schickst, in die
+pulse-and-pause stellt selbst keine Netzwerk-Anfragen, außer den Auffrischungen von Keep-warm, fragt den eigenen
+MCP-Server der Desktop-App nach den Nutzungslimits (unten, unter Umgebung und Einstellungen) und startet Programme nur
+für den Shutdown-Knopf (unten). Was er Claude übergibt, kommt wie alles, was du schickst, in die
 Unterhaltung:
 
 | Was | Wann | Genau |
@@ -531,13 +543,16 @@ startet der Countdown. Der Mod startet dafür kein Programm; die Option `notific
 **Umgebung und Einstellungen.** Er liest `USERPROFILE` / `HOME` (wo der Benutzerordner liegt), `LC_ALL` /
 `LC_MESSAGES` / `LANG` (die Sprache), `OS` (ob er unter Windows läuft) und `SystemRoot` (wo Windows' eigene Programme
 liegen). Er liest keine Einstellungen von Claude Code
-und keine Zugangsdaten; die Nutzungsfenster kommen von Claude Code selbst, so wie seine Statuszeile sie zeigt, und keine
-Anfrage des Mods fragt danach.
+und keine Zugangsdaten; die Nutzungsfenster kommen von Claude Code selbst, so wie seine Statuszeile sie zeigt, und in
+der Desktop-App vom eigenen MCP-Server der App (1.1.0): Alle fünf Minuten und zu den Anlässen unter „Woher die Werte
+kommen“ ruft der Mod dessen Werkzeug `get_usage` ohne Argumente auf (`$.mcp.connect('ccd_session_mgmt')`, dann
+`$.mcp.call`). Das Werkzeug liest nur; der Mod behält von der Antwort Namen, Anteile und Rücksetzzeiten der Fenster, im
+Zustand der Sitzung, und schickt nichts davon irgendwohin. Keine eigene Anfrage des Mods fragt die API danach.
 
 **Hooks.** `session.start` liest die Sprache, übernimmt Pause, Keep-warm und die zuletzt gesehene Cache-Laufzeit aus
 der Zustandsdatei, startet die Zeitgeber der Leiste und das Lebenszeichen, registriert die drei Werkzeuge des Mods,
 vermerkt die Fassung, die er ausführt (`$.store.set` und die Zustandsdatei), startet die Prüfungen oben, misst den
-Kontext und liest das Transkript. `classic.SessionStart`, das bei jedem neuen Start der Sitzung wiederkommt
+Kontext, fragt die Desktop-App nach den Nutzungslimits (1.1.0) und liest das Transkript. `classic.SessionStart`, das bei jedem neuen Start der Sitzung wiederkommt
 (Fortsetzen, `/compact`, `/clear`), übernimmt Transkript-Pfad, Sitzungs-ID und -Titel und die Zeit seit der letzten
 Antwort, holt Pause und Keep-warm dieser Sitzung aus der Zustandsdatei, startet die Zeitgeber, registriert die
 Werkzeuge, startet die Prüfungen und streicht zehn Sekunden später, was die Zustandsdatei von gelöschten Sitzungen

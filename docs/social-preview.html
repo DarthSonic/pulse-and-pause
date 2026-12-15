@@ -3,9 +3,10 @@
 <head>
 <!-- The repository's social preview (docs/social-preview.png, 1280 x 640). Rendered with a headless browser:
      msedge --headless=new --window-size=1280,640 --allow-file-access-from-files --screenshot=social-preview.png social-preview.html
-     The desktop band is drawn here in English with the mod's own texts and layout of 1.0.0 (the buttons with icon and
-     word in a row of their own over the readings, and under the bar Claude's task list and one row per run: a test
-     suite with its estimate, a subagent since when); the terminal band is a screenshot. -->
+     The desktop band is drawn here in English with the mod's own texts and layout of 1.1.0 (the buttons with icon and
+     word in a row of their own over the readings; each value with its ring, coloured by its thresholds, as ringSvg in
+     hooks/logic.ts draws it; the limits row with the values read on 2026-12-15; then Claude's task list and one row
+     per run); the terminal band is the screenshot docs/band-terminal.png of 1.1.0, from Windows Terminal. -->
 <meta charset="utf-8">
 <style>
   :root {
@@ -42,6 +43,7 @@
   .chip i { font-style: normal; margin-right: 7px; }
   .chip.sun i { color: var(--sun); }
   .chip.green i { color: var(--green); }
+  .chip.red i { color: #ff7b7f; }
   .shots { position: absolute; left: 72px; right: 72px; bottom: 40px; display: flex; flex-direction: column; gap: 12px; }
   .card { border-radius: 14px; overflow: hidden; box-shadow: 0 16px 36px rgba(3, 8, 24, 0.5); }
   .card.light { background: #ffffff; padding: 9px 14px; }
@@ -53,13 +55,16 @@
     background: #f3f3f2; border-radius: 10px; padding: 9px 14px 8px;
     font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #1f1f1f; font-size: 20px;
   }
-  .row { display: flex; align-items: center; gap: 22px; }
+  .row { display: flex; align-items: center; gap: 20px; }
+  .limits { display: flex; align-items: center; gap: 16px; margin-top: 3px; font-size: 19px; }
+  .item { display: flex; align-items: center; gap: 7px; }
+  .ring { width: 18px; height: 18px; flex: none; }
   .buttons { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
   .cache { color: #2b8a3e; }
   .btn { background: #e4e4e2; border-radius: 7px; padding: 3px 13px; font-size: 19px; }
-  .bar { margin-top: 9px; height: 4px; border-radius: 2px; background: #3aa35a; }
-  .gap { height: 6px; }
-  .status { font-size: 18px; line-height: 1.4; }
+  .btn.primary { background: #1f1f1f; color: #ffffff; }
+  .gap { height: 5px; }
+  .status { font-size: 17px; line-height: 1.35; }
   .subtle { color: #8a8a86; }
 </style>
 </head>
@@ -75,28 +80,48 @@
   <div class="chips">
     <span class="chip green"><i>▰</i>Tasks &amp; runs</span>
     <span class="chip"><i>⧉</i>All sessions</span>
-    <span class="chip sun"><i>☀</i>Context weather</span>
-    <span class="chip"><i>◔</i>Usage limits</span>
+    <span class="chip red"><i>◕</i>Context &amp; auto-compact</span>
+    <span class="chip sun"><i>◑</i>Usage limits: 5 h · week · Fable</span>
     <span class="chip"><i>❚❚</i>Pause / Resume</span>
     <span class="chip"><i>⏻</i>Shutdown · Standby · Hibernate</span>
-    <span class="chip green"><i>━</i>Prompt cache &amp; keep-warm</span>
+    <span class="chip green"><i>●</i>Prompt cache &amp; keep-warm</span>
     <span class="chip"><i>⇲</i>Compact</span>
   </div>
   <div class="shots">
     <div class="card light">
       <div class="band">
         <div class="buttons">
-          <span class="btn">⇲ Compact</span>
+          <span class="btn primary">⇲ Compact</span>
           <span class="btn">⧉ Sessions</span>
           <span class="btn">⏸︎ Pause</span>
           <span class="btn">⏻ Shutdown</span>
         </div>
+        <!-- Each ring as ringSvg draws it: r 6, stroke 3, the arc 2πr × the share long, from the top clockwise. -->
         <div class="row">
-          <span class="cache">Cache 60 min left · Hits 100 %</span>
+          <span class="item">
+            <svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke-width="3" stroke="#808080" stroke-opacity="0.25"/><circle cx="8" cy="8" r="6" fill="none" stroke-width="3" stroke="#30a46c" stroke-dasharray="25.13 37.70" transform="rotate(-90 8 8)"/></svg>
+            <span class="cache">Cache 40 min left · Hits 100 %</span>
+          </span>
           <span>☑ Keep cache warm</span>
-          <span>☀️ Context 9 % · auto-compact at 97 %</span>
+          <span class="item">
+            <svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke-width="3" stroke="#808080" stroke-opacity="0.25"/><circle cx="8" cy="8" r="6" fill="none" stroke-width="3" stroke="#e5484d" stroke-dasharray="35.32 37.70" transform="rotate(-90 8 8)"/></svg>
+            <span>Context 89 % · auto-compact at 95 %</span>
+          </span>
         </div>
-        <div class="bar"></div>
+        <div class="limits">
+          <span class="item">
+            <svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke-width="3" stroke="#808080" stroke-opacity="0.25"/><circle cx="8" cy="8" r="6" fill="none" stroke-width="3" stroke="#30a46c" stroke-dasharray="3.39 37.70" transform="rotate(-90 8 8)"/></svg>
+            <span>5 h 9 % · resets at 19:00</span>
+          </span>
+          <span class="item">
+            <svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke-width="3" stroke="#808080" stroke-opacity="0.25"/><circle cx="8" cy="8" r="6" fill="none" stroke-width="3" stroke="#30a46c" stroke-dasharray="19.23 37.70" transform="rotate(-90 8 8)"/></svg>
+            <span>Week 51 %</span>
+          </span>
+          <span class="item">
+            <svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke-width="3" stroke="#808080" stroke-opacity="0.25"/><circle cx="8" cy="8" r="6" fill="none" stroke-width="3" stroke="#30a46c" stroke-dasharray="8.67 37.70" transform="rotate(-90 8 8)"/></svg>
+            <span>Fable 23 % · both reset Sat 21:00</span>
+          </span>
+        </div>
         <div class="gap"></div>
         <div class="status subtle">▰▰▱▱▱ 2/5 done · Writing tests · for 4 min</div>
         <div class="status subtle">▰▰▰▱▱ ~63 % · Test suite (~44 min, done ~11:31)</div>

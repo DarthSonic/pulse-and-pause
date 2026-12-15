@@ -8,8 +8,6 @@ export const FALLBACK_THRESHOLD_PERCENT = 83
 /** A log line the terminal draws whole is up to 2000 characters; stay below it. */
 export const LOG_CHUNK = 1800
 
-export type Weather = '☀️' | '🌧️' | '⛈️'
-
 export type CacheTone = 'success' | 'warning' | 'error'
 
 /** What is left of the cache, as a share of its lifetime (0..1), or null before the first response. */
@@ -31,50 +29,69 @@ export function cacheTone(share: number): CacheTone {
   return 'success'
 }
 
-/**
- * The cache bar's line in a terminal, `columns` cells wide: line signs in the middle of their cells, a heavy line for
- * what is left of the lifetime, a light one for what has run out. (Block signs at a cell's foot sat too far from the
- * row above, 2026-10-15.) A cell stays lit while any of its slice is left.
- */
-export function terminalBar(share: number | null, columns: number): { lit: string; spent: string } {
-  const width = Math.max(0, Math.floor(columns))
-  const lit = share === null || share <= 0 ? 0 : Math.min(width, Math.ceil(share * width))
-  return { lit: '━'.repeat(lit), spent: '─'.repeat(width - lit) }
-}
+// ── The gauges (1.1.0) ─────────────────────────────────────────────────────────────────────────────────────────────
+// Five small gauges, each beside its value: the cache's time left, the context on its way to auto-compact, and the
+// usage windows. They took the place of the cache bar over the band's width, which told of the cache alone.
 
-// The picture's bar: a few pixels high, below a gap that sets it off from the row above (10 px since 2026-11-09, the
-// person wanted it further from the rows; 6 before), and above one to the status row where that follows (0.9.3).
-const BAR_GAP_ABOVE = 10
-const BAR_GAP_BELOW = 6
-const BAR_THICKNESS = 4
+/** A gauge's colour: green, yellow, red; null where nothing is known yet (a grey track alone). */
+export type GaugeTone = 'success' | 'warning' | 'error'
 
-/**
- * How high the desktop app, VS Code and the phone draw the cache bar's picture (CSS px): its gap above and the bar,
- * and a gap below it where the status row follows (0.9.3), so the bar sits between the two rows.
- */
-export function svgBarHeight(hasRoomBelow: boolean): number {
-  return BAR_GAP_ABOVE + BAR_THICKNESS + (hasRoomBelow ? BAR_GAP_BELOW : 0)
-}
+/** How big a ring is drawn in the desktop app, VS Code and the phone (CSS px). */
+export const RING_SIZE = 16
+const RING_RADIUS = 6
+const RING_STROKE = 3
 
 // Fixed colours: an SVG drawn as an image reads no theme. Each reads on a light and a dark background alike.
-const BAR_COLOURS: Record<CacheTone, string> = { success: '#30a46c', warning: '#f5a524', error: '#e5484d' }
+const GAUGE_COLOURS: Record<GaugeTone, string> = { success: '#30a46c', warning: '#f5a524', error: '#e5484d' }
 
 /**
- * The cache bar as an SVG, stretched over the band's width: wider than any band, so the slot it is drawn in caps it,
- * and without a fixed aspect ratio, so it keeps its few pixels of height. A grey track, lit for what is left, below a
- * transparent gap.
+ * A ring that fills clockwise from the top for `share` (0..1): a grey track, lit in the tone's colour. Nothing is lit
+ * for null or nothing; a share of 1 closes it.
  */
-export function svgBar(share: number | null, hasRoomBelow = false): string {
-  const width = 4000
-  const height = svgBarHeight(hasRoomBelow)
-  const lit = share === null ? 0 : Math.round(Math.max(0, Math.min(1, share)) * width)
-  const bar = `y="${BAR_GAP_ABOVE}" height="${BAR_THICKNESS}"`
-  const fill = share === null ? '' : `<rect ${bar} width="${lit}" fill="${BAR_COLOURS[cacheTone(share)]}"/>`
+export function ringSvg(share: number | null, tone: GaugeTone | null): string {
+  const centre = RING_SIZE / 2
+  const circle = `cx="${centre}" cy="${centre}" r="${RING_RADIUS}" fill="none" stroke-width="${RING_STROKE}"`
+  const lit = share === null ? 0 : Math.max(0, Math.min(1, share))
+  const length = 2 * Math.PI * RING_RADIUS
+  const arc =
+    tone === null || lit <= 0
+      ? ''
+      : lit >= 0.999
+        ? `<circle ${circle} stroke="${GAUGE_COLOURS[tone]}"/>`
+        : `<circle ${circle} stroke="${GAUGE_COLOURS[tone]}" stroke-dasharray="${(lit * length).toFixed(2)} ${length.toFixed(2)}" ` +
+          `transform="rotate(-90 ${centre} ${centre})"/>`
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
-    `viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">` +
-    `<rect ${bar} width="${width}" fill="#808080" fill-opacity="0.25"/>${lit > 0 ? fill : ''}</svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${RING_SIZE}" height="${RING_SIZE}" viewBox="0 0 ${RING_SIZE} ${RING_SIZE}">` +
+    `<circle ${circle} stroke="#808080" stroke-opacity="0.25"/>${arc}</svg>`
   )
+}
+
+/**
+ * The gauge as a terminal draws it: a circle in quarters, ○ ◔ ◑ ◕ ●, coloured by its tone. Signs without emoji
+ * presentation, which Cascadia Mono and Cascadia Code carry (checked 2026-12-15; Consolas has ○ and ● alone, the rest
+ * comes from a fallback font). ○ ● ◑ are of ambiguous East Asian width: one column unless a terminal draws those wide. The
+ * nearest quarter, ● only once full (a window at 90 % is no full circle); `keepsLit` rounds up instead, so the cache
+ * shows ○ only once it has run out.
+ */
+export function gaugeSign(share: number | null, keepsLit = false): string {
+  const signs = ['○', '◔', '◑', '◕', '●'] as const
+  if (share === null) return signs[0]
+  const clamped = Math.max(0, Math.min(1, share))
+  const quarters = keepsLit ? Math.ceil(clamped * 4 - 1e-9) : Math.min(Math.round(clamped * 4), clamped >= 0.995 ? 4 : 3)
+  return signs[Math.max(0, Math.min(4, quarters))] ?? signs[0]
+}
+
+/** The context's way to auto-compact (0..1): its fill against the threshold, as the weather reckons it; null unknown. */
+export function contextShare(contextPercent: number | null, thresholdPercent: number): number | null {
+  if (contextPercent === null || thresholdPercent <= 0) return null
+  return Math.max(0, Math.min(1, contextPercent / thresholdPercent))
+}
+
+/** The context's colour, where the weather turned: green up to half the threshold, yellow up to 80 % of it, red above. */
+export function contextTone(share: number): GaugeTone {
+  if (share <= 0.5) return 'success'
+  if (share <= 0.8) return 'warning'
+  return 'error'
 }
 
 /** How long before the cache lapses keep-warm refreshes it: a minute for the five-minute cache, five for the hour's. */
@@ -158,18 +175,6 @@ export function hitRate(usage: {
   return total > 0 ? usage.cache_read_input_tokens / total : null
 }
 
-/**
- * The weather as a terminal draws it: narrow signs without emoji presentation, in the weather's colour. Terminals count
- * an emoji's width their own way (the desktop app's terminal one column where Claude Code counts two), and the band then
- * keeps the rest of an earlier frame; these signs take one column everywhere (2026-10-14).
- */
-export function terminalWeather(sky: Weather): { sign: string; tone: 'warning' | 'suggestion' | 'error' } {
-  // Theme colours, so light and dark themes both read: a yellow sun, light-blue rain, a red storm.
-  if (sky === '☀️') return { sign: '☼', tone: 'warning' }
-  if (sky === '🌧️') return { sign: '≋', tone: 'suggestion' }
-  return { sign: '↯', tone: 'error' }
-}
-
 /** The sign before „Pause requested“: an emoji where the desktop app draws the band, a narrow sign in a terminal. The
  * buttons themselves carry no sign (0.9.0). */
 export function pauseSigns(isTerminal: boolean): { requested: string } {
@@ -186,13 +191,6 @@ export function lifetimeFromResume(seconds: unknown, isLikelyExpired: unknown): 
   return isLikelyExpired ? 5 : 60
 }
 
-/** Sunny up to half the threshold, rain up to 80 % of it, a storm above. */
-export function weather(contextPercent: number | null, thresholdPercent: number): Weather {
-  const ratio = (contextPercent ?? 0) / thresholdPercent
-  if (ratio <= 0.5) return '☀️'
-  if (ratio <= 0.8) return '🌧️'
-  return '⛈️'
-}
 
 /**
  * The context as the band shows it, against the window the session compacts at (Claude Code 2.1.334: its own window,
@@ -343,31 +341,153 @@ function cutToFit(paragraph: string, max: number): string[] {
   return out
 }
 
-// ── Usage limits (0.10.0) ────────────────────────────────────────────────────────────────────────────────────────
+// ── Usage limits (0.10.0; the row and the app's windows 1.1.0) ───────────────────────────────────────────────────
 
-/** From this share of a window on, the status row shows it; from the alarm share on, in red. */
+/** From this share of a window on, it turns yellow (and `warn` shows it); from the alarm share on, red. */
 export const USAGE_SHOW_PERCENT = 80
 export const USAGE_ALARM_PERCENT = 95
-/** From this share of any window on, keep-warm refreshes nothing: it would spend the last of it. */
+/** From this share of a window that counts on, keep-warm refreshes nothing: it would spend the last of it. */
 export const USAGE_KEEP_WARM_STOP_PERCENT = 90
 
-/** One usage window as Claude Code reports it: `five_hour`, `seven_day`, or a gateway's `spend_limit`. */
-export type UsageReading = { kind: string; percentUsed: number; resetsAt?: string }
+/**
+ * One usage window: `five_hour`, `seven_day` and a gateway's `spend_limit` as Claude Code reports them; from the
+ * desktop app (1.1.0) also `model`, one model's weekly window, with the model's name as `label`, and `other`, a window
+ * the mod does not know, with the app's own words as `label`.
+ */
+export type UsageReading = { kind: string; percentUsed: number; resetsAt?: string; label?: string }
 
-/** The windows the status row shows, fullest first, each with its tone. */
-export function usageToShow(windows: readonly UsageReading[]): { reading: UsageReading; tone: 'warning' | 'error' }[] {
-  return windows
-    .filter(w => typeof w.percentUsed === 'number' && w.percentUsed >= USAGE_SHOW_PERCENT)
-    .sort((a, b) => b.percentUsed - a.percentUsed)
-    .map(reading => ({ reading, tone: reading.percentUsed >= USAGE_ALARM_PERCENT ? 'error' : 'warning' }))
+/** The option `usageLimits` (1.1.0): the limits row always, only from 80 % on, or not at all. */
+export type UsageMode = 'always' | 'warn' | 'off'
+
+export function usageModeOf(value: unknown): UsageMode {
+  return value === 'warn' || value === 'off' ? value : 'always'
 }
 
-/** The fullest window at or past the share where keep-warm stops, or null. */
-export function usageStopping(windows: readonly UsageReading[]): UsageReading | null {
+/** A window's colour: green, yellow from 80 %, red from 95 %. */
+export function usageTone(percentUsed: number): GaugeTone {
+  if (percentUsed >= USAGE_ALARM_PERCENT) return 'error'
+  if (percentUsed >= USAGE_SHOW_PERCENT) return 'warning'
+  return 'success'
+}
+
+/**
+ * The windows the desktop app's usage card shows, from the text its MCP server answers `get_usage` with (read
+ * 2026-12-15): `plan.windows`, each `{ label, percentUsed, resetsAt }`, labelled „5-hour limit“, „Weekly · all models“
+ * and „Weekly · <model>“. Null where the plan's limits are not to be had (`status` other than `ok`) or the text is no
+ * such answer: then Claude Code's own readings stand.
+ */
+export function appUsageOf(text: string): UsageReading[] | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return null
+  }
+  const plan = (parsed as { plan?: { status?: unknown; windows?: unknown } | null } | null)?.plan
+  if (plan === undefined || plan === null || plan.status !== 'ok' || !Array.isArray(plan.windows)) return null
+  const readings: UsageReading[] = []
+  for (const item of plan.windows as unknown[]) {
+    const window = (item ?? {}) as { label?: unknown; percentUsed?: unknown; resetsAt?: unknown }
+    if (typeof window.label !== 'string' || typeof window.percentUsed !== 'number' || !Number.isFinite(window.percentUsed)) continue
+    const label = window.label.trim()
+    const reading = {
+      percentUsed: window.percentUsed,
+      ...(typeof window.resetsAt === 'string' ? { resetsAt: window.resetsAt } : {}),
+    }
+    const weekly = (/^weekly\s*[·:\-–]\s*(.+)$/i.exec(label)?.[1] ?? '').trim()
+    if (/^5[- ]?hour/i.test(label)) readings.push({ kind: 'five_hour', ...reading })
+    else if (/^all models$/i.test(weekly)) readings.push({ kind: 'seven_day', ...reading })
+    else if (weekly !== '') readings.push({ kind: 'model', label: weekly, ...reading })
+    else readings.push({ kind: 'other', label, ...reading })
+  }
+  return readings
+}
+
+/**
+ * The minute a window starts over, or null: the same reset compares equal from either source. The app's server
+ * names it with milliseconds that change from one answer to the next (`.669Z`, then `.113Z`), Claude Code with none
+ * (`.000Z`), measured 2026-12-15.
+ */
+export function resetMinute(resetsAt: string | undefined): number | null {
+  if (resetsAt === undefined) return null
+  const at = Date.parse(resetsAt)
+  return Number.isNaN(at) ? null : Math.floor(at / 60_000)
+}
+
+/**
+ * The app's windows, each of the five hours and the week at least as full as Claude Code's own last reading of the
+ * same window (the same reset minute): the session's own response can be newer than the app's answer, and a window
+ * only fills until it starts over.
+ */
+export function mergeUsage(app: readonly UsageReading[], engine: readonly UsageReading[]): UsageReading[] {
+  return app.map(reading => {
+    if (reading.kind !== 'five_hour' && reading.kind !== 'seven_day') return reading
+    const minute = resetMinute(reading.resetsAt)
+    const own = engine.find(other => other.kind === reading.kind && minute !== null && resetMinute(other.resetsAt) === minute)
+    return own !== undefined && own.percentUsed > reading.percentUsed ? { ...reading, percentUsed: own.percentUsed } : reading
+  })
+}
+
+const USAGE_ORDER = ['five_hour', 'seven_day', 'model', 'spend_limit'] as const
+const usageRank = (kind: string): number => {
+  const at = (USAGE_ORDER as readonly string[]).indexOf(kind)
+  return at < 0 ? USAGE_ORDER.length : at
+}
+
+/**
+ * The windows the limits row shows (1.1.0), each with its tone: all of them, or with `warn` those from 80 % on, or
+ * none. The five hours first, then the week, the models' weeks as the app lists them, the rest after.
+ */
+export function usageToShow(windows: readonly UsageReading[], mode: UsageMode = 'always'): { reading: UsageReading; tone: GaugeTone }[] {
+  if (mode === 'off') return []
+  return windows
+    .filter(w => typeof w.percentUsed === 'number' && (mode === 'always' || w.percentUsed >= USAGE_SHOW_PERCENT))
+    .map((reading, index) => ({ reading, index }))
+    .sort((a, b) => usageRank(a.reading.kind) - usageRank(b.reading.kind) || a.index - b.index)
+    .map(({ reading }) => ({ reading, tone: usageTone(reading.percentUsed) }))
+}
+
+/**
+ * Whether a window spends what the session's requests spend: every window but one model's week, which counts only
+ * where the session runs that model („Fable“ in `claude-fable-5-2`).
+ */
+export function usageCounts(reading: UsageReading, model: string | null): boolean {
+  if (reading.kind !== 'model') return true
+  const name = (reading.label ?? '').trim().split(/\s+/)[0]?.toLowerCase() ?? ''
+  return name !== '' && model !== null && model.toLowerCase().includes(name)
+}
+
+/** The fullest window that counts for the session, at or past the share where keep-warm stops, or null. */
+export function usageStopping(windows: readonly UsageReading[], model: string | null = null): UsageReading | null {
   const full = windows
-    .filter(w => typeof w.percentUsed === 'number' && w.percentUsed >= USAGE_KEEP_WARM_STOP_PERCENT)
+    .filter(w => typeof w.percentUsed === 'number' && w.percentUsed >= USAGE_KEEP_WARM_STOP_PERCENT && usageCounts(w, model))
     .sort((a, b) => b.percentUsed - a.percentUsed)
   return full[0] ?? null
+}
+
+/**
+ * The limits row's windows with their reset: windows side by side that start over at the same minute name it once,
+ * after the last of them, with how many share it („Woche 50 %  Fable 23 % · beide neu Sa 21:00“).
+ */
+export function usageGroups<T extends { reading: UsageReading }>(
+  shown: readonly T[],
+  now: number,
+  lang: Lang,
+): (T & { reset: string | null; sharedBy: number })[] {
+  const clocks = shown.map(({ reading }) => resetClock(reading.resetsAt, now, lang))
+  const out: (T & { reset: string | null; sharedBy: number })[] = []
+  let runStart = 0
+  shown.forEach((item, index) => {
+    const clock = clocks[index] ?? null
+    const isLastOfRun = index === shown.length - 1 || clocks[index + 1] !== clock || clock === null
+    if (!isLastOfRun) {
+      out.push({ ...item, reset: null, sharedBy: 0 })
+      return
+    }
+    out.push({ ...item, reset: clock, sharedBy: clock === null ? 0 : index - runStart + 1 })
+    runStart = index + 1
+  })
+  return out
 }
 
 /**

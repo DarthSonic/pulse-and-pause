@@ -134,13 +134,16 @@ export type Strings = {
   /** What the refreshes cost where the cache was not used again. */
   keepWarmWastedLog: (refreshes: number, spent: string) => string
   keepWarmLimitLog: (window: string, percent: number) => string
-  /** A usage window as the status row shows it: its name, how full, when it starts over. */
-  usageWindow: (kind: string) => string
+  /** A usage window as the sessions overview and the logs name it: its name, how full, when it starts over. */
+  usageWindow: (kind: string, label?: string) => string
   usageLine: (window: string, percent: number, reset: string | null) => string
+  /** A window's short name in the limits row (1.1.0): „5 h“, „Woche“, a model's name; shorter in a terminal. */
+  usageName: (kind: string, label: string | undefined, isTerminal: boolean) => string
+  /** After the last of the windows that start over together: when, and how many share it (1.1.0). */
+  usageReset: (reset: string, sharedBy: number, isTerminal: boolean) => string
   keepWarmRefreshedLog: (read: string, out: string, saving: { percent: number; amount: string } | null) => string
   keepWarmEndedLog: (span: string, ttl: string) => string
   keepWarmMissedLog: string
-  cacheBarAlt: (cache: string) => string
   shutdown: string
   shutdownCancel: string
   shutdownRequested: string
@@ -250,16 +253,29 @@ const DE: Omit<Strings, keyof ModeTexts> = {
     `Keep-warm-Bilanz: ${n === 1 ? '1 Auffrischung kostete' : `${n} Auffrischungen kosteten`} so viel wie ${spent} Input-Tokens, ohne dass der Cache noch gebraucht wurde.`,
   keepWarmLimitLog: (window, percent) =>
     `Keep-warm: hält an, weil das ${window} bei ${percent} % steht. Eine Auffrischung würde den Rest verbrauchen. Ist das Fenster zurückgesetzt, frischt Keep-warm wieder auf.`,
-  usageWindow: kind =>
-    kind === 'five_hour' ? '5-h-Limit' : kind === 'seven_day' ? '7-Tage-Limit' : kind === 'spend_limit' ? 'Ausgabenlimit' : kind,
+  usageWindow: (kind, label) =>
+    kind === 'five_hour'
+      ? '5-h-Limit'
+      : kind === 'seven_day'
+        ? 'Wochenlimit'
+        : kind === 'model'
+          ? `${label ?? 'Modell'}-Wochenlimit`
+          : kind === 'spend_limit'
+            ? 'Ausgabenlimit'
+            : label ?? kind,
   usageLine: (window, percent, reset) => `${window} ${percent} %${reset === null ? '' : ` · neu ${reset.includes(' ') ? '' : 'um '}${reset}`}`,
+  usageName: (kind, label, isTerminal) =>
+    kind === 'five_hour' ? (isTerminal ? '5h' : '5 h') : kind === 'seven_day' ? (isTerminal ? 'Wo' : 'Woche') : kind === 'spend_limit' ? 'Ausgaben' : label ?? kind,
+  usageReset: (reset, sharedBy, isTerminal) =>
+    isTerminal
+      ? ` →${reset}`
+      : ` · ${sharedBy >= 3 ? 'alle ' : sharedBy === 2 ? 'beide ' : ''}neu ${reset.includes(' ') ? '' : 'um '}${reset}`,
   keepWarmRefreshedLog: (read, out, saving) =>
     `↻ Keep-warm: Cache aufgefrischt (${read} Tokens aus dem Cache gelesen, ${out} Tokens Antwort)${saving === null ? '' : `; Weitermachen spart jetzt ≈ ${saving.percent} % (≈ ${saving.amount} Input-Tokens)`}`,
   keepWarmEndedLog: (span, ttl) =>
     `Keep-warm: nach ${span} ohne Eingabe nicht weiter aufgefrischt. Das ist die Grenze beim ${ttl}-Cache, damit eine vergessene Sitzung kein Kontingent mehr verbraucht. Die nächste Eingabe baut den Cache neu auf, dann hält Keep-warm ihn wieder warm.`,
   keepWarmMissedLog:
     'Keep-warm: Der Cache war schon abgelaufen, die Auffrischung hat ihn nicht mehr erreicht. Nach der nächsten Anfrage hält Keep-warm ihn wieder warm.',
-  cacheBarAlt: cache => `Restlaufzeit des Caches: ${cache}`,
   shutdownCancel: 'Abbrechen',
   withoutMod: n =>
     n === 1
@@ -350,16 +366,29 @@ const EN: Omit<Strings, keyof ModeTexts> = {
     `Keep-warm balance: ${n === 1 ? '1 refresh cost' : `${n} refreshes cost`} as much as ${spent} input tokens, and the cache was not used again.`,
   keepWarmLimitLog: (window, percent) =>
     `Keep-warm: stopped because the ${window} stands at ${percent} %. A refresh would spend the rest of it. Once the window starts over, keep-warm refreshes again.`,
-  usageWindow: kind =>
-    kind === 'five_hour' ? '5-hour limit' : kind === 'seven_day' ? '7-day limit' : kind === 'spend_limit' ? 'Spend limit' : kind,
+  usageWindow: (kind, label) =>
+    kind === 'five_hour'
+      ? '5-hour limit'
+      : kind === 'seven_day'
+        ? 'weekly limit'
+        : kind === 'model'
+          ? `${label ?? 'model'} weekly limit`
+          : kind === 'spend_limit'
+            ? 'Spend limit'
+            : label ?? kind,
   usageLine: (window, percent, reset) => `${window} ${percent} %${reset === null ? '' : ` · resets ${reset.includes(' ') ? '' : 'at '}${reset}`}`,
+  usageName: (kind, label, isTerminal) =>
+    kind === 'five_hour' ? (isTerminal ? '5h' : '5 h') : kind === 'seven_day' ? (isTerminal ? 'Wk' : 'Week') : kind === 'spend_limit' ? 'Spend' : label ?? kind,
+  usageReset: (reset, sharedBy, isTerminal) =>
+    isTerminal
+      ? ` →${reset}`
+      : ` · ${sharedBy >= 3 ? 'all reset' : sharedBy === 2 ? 'both reset' : 'resets'} ${reset.includes(' ') ? '' : 'at '}${reset}`,
   keepWarmRefreshedLog: (read, out, saving) =>
     `↻ Keep-warm: cache refreshed (${read} tokens read from the cache, ${out} tokens of reply)${saving === null ? '' : `; continuing now saves ≈ ${saving.percent} % (≈ ${saving.amount} input tokens' worth)`}`,
   keepWarmEndedLog: (span, ttl) =>
     `Keep-warm: no more refreshes after ${span} without input. That is the limit for the ${ttl} cache, so a forgotten session spends no more usage. The next input builds the cache afresh, and keep-warm keeps it warm again.`,
   keepWarmMissedLog:
     'Keep-warm: the cache had already expired, so the refresh no longer reached it. After the next request keep-warm keeps it warm again.',
-  cacheBarAlt: cache => `Cache time left: ${cache}`,
   shutdownCancel: 'Cancel',
   withoutMod: n =>
     n === 1

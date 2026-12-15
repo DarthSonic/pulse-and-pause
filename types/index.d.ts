@@ -225,8 +225,11 @@ declare module 'claude-code' {
        * expired from then on, until the next response writes the new one. Null otherwise.
        */
       cacheGoneAt: number | null
-      /** The usage windows the last response reported (0.10.0): empty off a subscription. */
-      usageWindows: { kind: string; percentUsed: number; resetsAt?: string }[]
+      /**
+       * The usage windows (0.10.0): the desktop app's, with each model's week (1.1.0), else those the last response
+       * reported; empty off a subscription. `label` names a model's week or a window the mod does not know.
+       */
+      usageWindows: { kind: string; percentUsed: number; resetsAt?: string; label?: string }[]
       /** Refreshes since the last request that was none. */
       keepWarmRefreshes: number
       /** What those refreshes cost, in input tokens' worth, until a balance is drawn (0.10.0). */

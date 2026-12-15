@@ -2226,8 +2226,9 @@ describe('keep-warm', () => {
     expect(asked.prompts.length).toBe(0)
   })
 
-  // Usage windows (0.10.0): shown in the status row from 80 %; keep-warm stops from 90 % and goes on once it drops.
-  test('a usage window at 92 % stands in the status row and stops keep-warm until it starts over', SLOW, async ($, on) => {
+  // Usage windows (0.10.0; the limits row 1.1.0): always shown, yellow from 80 %; keep-warm stops from 90 % and goes on
+  // once it drops.
+  test('a usage window stands in the limits row, yellow at 84 %, and at 92 % stops keep-warm until it starts over', SLOW, async ($, on) => {
     mock.store(on)
     const clock = mock.clock(on, { now: START })
     disk(on, { [STATE]: JSON.stringify({ keepWarmSessions: { k1: 1 } }) })
@@ -2244,8 +2245,11 @@ describe('keep-warm', () => {
       $.session.measure({ context: { window: 200_000 }, rateLimits: [{ kind: 'five_hour', percentUsed, resetsAt }], changed: ['rateLimits'] } as never)
 
     await measure(84)
-    const shown = sameDay ? `5-h-Limit 84 % · neu um ${clockText}` : `5-h-Limit 84 %`
-    expect(await ui.find({ type: 'Text', text: new RegExp(`^${shown}`) })).toBeDefined()
+    const shown = sameDay ? `5 h 84 % · neu um ${clockText}` : `5 h 84 % · neu `
+    const row = await ui.find({ type: 'Text', text: new RegExp(`^${shown}`) })
+    expect(row?.props.color).toBe('warning')
+    // Its ring beside it, in words for a screen reader.
+    expect((await ui.findAll({ type: 'Svg' })).some(ring => String(ring.props.alt).startsWith('5 h 84 %'))).toBe(true)
 
     await measure(92)
     await clock.advance(55 * MIN)
@@ -2257,9 +2261,120 @@ describe('keep-warm', () => {
     await measure(3)
     await clock.advance(30_000)
     expect(asked.prompts.length).toBe(1)
-    expect(await ui.find({ type: 'Text', text: /5-h-Limit/ })).toBeUndefined()
+    // Below 80 % the words keep the default colour.
+    const low = await ui.find({ type: 'Text', text: /^5 h 3 %/ })
+    expect(low).toBeDefined()
+    expect(low?.props.color).toBeUndefined()
     await ui.unmount()
   })
+
+  test('with the option usageLimits on warn the row shows a window from 80 % on only, with off never', { options: { language: 'de', usageLimits: 'warn' }, timeoutMs: 30_000 }, async ($, on) => {
+    mock.store(on)
+    mock.clock(on, { now: START })
+    disk(on)
+    engine(on)
+    forks(on)
+    on('session.measure', ($, e) => ({ changed: e.changed }))
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    await resumed($, 2 * MIN, '1h')
+    const measure = (percentUsed: number) =>
+      $.session.measure({ context: { window: 200_000 }, rateLimits: [{ kind: 'five_hour', percentUsed }], changed: ['rateLimits'] } as never)
+    await measure(40)
+    expect(await ui.find({ type: 'Text', text: /^5h / })).toBeUndefined()
+    await measure(85)
+    // Short in a terminal, with a circle in quarters for the gauge, in the window's colour.
+    expect((await ui.find({ type: 'Text', text: /^5h 85 %$/ }))?.props.color).toBe('warning')
+    expect((await ui.find({ type: 'Text', text: /^◕$/ }))?.props.color).toBe('warning')
+    await ui.unmount()
+  })
+
+  // The desktop app's limits (1.1.0): its server tells the five hours, the week and each model's week, which Claude
+  // Code's own readings do not know.
+  const appAnswer = (fable: number) =>
+    JSON.stringify({
+      plan: {
+        status: 'ok',
+        plan: 'Max',
+        windows: [
+          { label: '5-hour limit', percentUsed: 67, resetsAt: new Date(START + 3 * HOUR).toISOString() },
+          { label: 'Weekly · all models', percentUsed: 50, resetsAt: new Date(START + 80 * HOUR).toISOString() },
+          { label: 'Weekly · Fable', percentUsed: fable, resetsAt: new Date(START + 80 * HOUR).toISOString() },
+        ],
+      },
+    })
+  function app(on: On, answer: () => string): string[] {
+    const calls: string[] = []
+    on('mcp.connect', ($, e) => ({ value: { isConnected: true, server: e.server } }))
+    on('mcp.call', ($, e) => {
+      calls.push(`${e.server}/${e.tool}`)
+      return { value: { content: [{ type: 'text', text: answer() }], isError: false } }
+    })
+    return calls
+  }
+
+  test('in the desktop app the row shows the five hours, the week and Fable’s week, the shared reset once', SLOW, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: START })
+    disk(on)
+    engine(on)
+    forks(on)
+    let isUp = true
+    const calls = app(on, () => (isUp ? appAnswer(23) : 'not an answer'))
+    on('session.measure', ($, e) => ({ changed: e.changed }))
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await resumed($, 2 * MIN, '1h')
+    // Asked every five minutes.
+    await clock.advance(5 * MIN)
+    expect(calls[0]).toBe('ccd_session_mgmt/get_usage')
+    expect(await ui.find({ type: 'Text', text: /^5 h 67 % · neu / })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Woche 50 %$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Fable 23 % · beide neu \S+ \d\d:\d\d$/ })).toBeDefined()
+    // Claude Code's own reading leaves the app's fresh one standing and asks the app again; a fuller reading of the
+    // same window (the same reset, without the app's milliseconds) counts.
+    const asked = calls.length
+    const own = (percentUsed: number) =>
+      $.session.measure({
+        context: { window: 200_000 },
+        rateLimits: [{ kind: 'five_hour', percentUsed, resetsAt: new Date(START + 3 * HOUR).toISOString() }],
+        changed: ['rateLimits'],
+      } as never)
+    await own(60)
+    await clock.advance(1_000)
+    expect(await ui.find({ type: 'Text', text: /^Fable 23 %/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^5 h 67 % · neu / })).toBeDefined()
+    expect(calls.length).toBeGreaterThan(asked)
+    await own(70)
+    await clock.advance(1_000)
+    expect(await ui.find({ type: 'Text', text: /^5 h 70 % · neu / })).toBeDefined()
+    // The app stops answering: past eleven minutes Claude Code's own readings stand again, without Fable's week.
+    isUp = false
+    await clock.advance(15 * MIN)
+    expect(await ui.find({ type: 'Text', text: /^Fable/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /^5 h 70 % · neu / })).toBeDefined()
+    await ui.unmount()
+  })
+
+  for (const [model, stops] of [
+    ['claude-fable-5-2', true],
+    ['claude-opus-5-5', false],
+  ] as const) {
+    test(`Fable’s week at 93 % ${stops ? 'stops' : 'leaves'} keep-warm in a session on ${model}`, SLOW, async ($, on) => {
+      mock.store(on)
+      const clock = mock.clock(on, { now: START })
+      disk(on, { [STATE]: JSON.stringify({ keepWarmSessions: { k1: 1 } }) })
+      engine(on)
+      const asked = forks(on)
+      app(on, () => appAnswer(93))
+      on('session.model', () => ({ value: model }))
+      const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+      await resumed($, 2 * MIN, '1h')
+      await clock.advance(55 * MIN)
+      expect(asked.prompts.length).toBe(stops ? 0 : 1)
+      expect((await ui.find({ type: 'Text', text: /^Keep-warm: hält an, Kontingent bei 93 %$/ })) !== undefined).toBe(stops)
+      expect(asked.logs.some(line => line.includes('weil das Fable-Wochenlimit bei 93 % steht'))).toBe(stops)
+      await ui.unmount()
+    })
+  }
 
   test('the option keepWarmHours sets how long the hour cache is kept warm in a quiet session', { options: { language: 'de', keepWarmHours: 1 }, timeoutMs: 30_000 }, async ($, on) => {
     mock.store(on)
@@ -2707,11 +2822,8 @@ describe('keep-warm', () => {
     const prompts = engine(on)
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
     await $.classic.SessionStart({ source: 'startup', session_id: 'p1' })
-    expect((await ui.find({ type: 'Svg' }))?.props.height).toBe(14)
     await ui.press({ key: 'pause' })
     expect(await ui.find({ type: 'Text', text: /^⏳ Pause wird vorbereitet …$/u })).toBeDefined()
-    // Above the status row the bar keeps room below it too.
-    expect((await ui.find({ type: 'Svg' }))?.props.height).toBe(20)
     await ui.press({ key: 'pause-cancel' })
     expect(prompts.at(-1)?.text).toBe('weitermachen')
     expect(await ui.find({ key: 'pause' })).toBeDefined()
@@ -2790,7 +2902,8 @@ describe('keep-warm', () => {
     await ui.unmount()
   })
 
-  test('the bar takes the cache’s colour: red with 10 of 60 minutes left', DE, async ($, on) => {
+  // The cache's gauge (1.1.0; the bar over the band's width before).
+  test('the cache’s gauge takes its colour: red with 10 of 60 minutes left, a quarter still lit', DE, async ($, on) => {
     mock.store(on)
     mock.clock(on, { now: START })
     disk(on)
@@ -2799,14 +2912,16 @@ describe('keep-warm', () => {
     const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' })
     const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' })
     await resumed($, 50 * MIN, '1h')
-    expect((await terminal.find({ type: 'Text', text: /^━+$/ }))?.props.color).toBe('error')
+    expect((await terminal.find({ type: 'Text', text: /^◔$/ }))?.props.color).toBe('error')
     expect((await terminal.find({ type: 'Text', text: /^Cache 10 m$/ }))?.props.color).toBe('error')
-    expect((await desktop.find({ type: 'Svg' }))?.props.source).toContain('fill="#e5484d"')
+    const ring = await desktop.find({ type: 'Svg' })
+    expect(ring?.props.source).toContain('stroke="#e5484d" stroke-dasharray="6.28 37.70"')
+    expect(ring?.props.alt).toBe('Cache noch 10 min')
     await terminal.unmount()
     await desktop.unmount()
   })
 
-  test('an expired cache hides hits, context and threshold', DE, async ($, on) => {
+  test('an expired cache hides hits, context and threshold, the context’s gauge too', DE, async ($, on) => {
     mock.store(on)
     mock.clock(on, { now: START })
     disk(on)
@@ -2818,7 +2933,15 @@ describe('keep-warm', () => {
     expect(await ui.find({ type: 'Text', text: /%/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /Ctx/ })).toBeUndefined()
     expect(await ui.find({ key: 'keep-warm' })).toBeDefined()
+    // The cache's gauge alone, empty and red (1.1.0).
+    const gauges = await ui.findAll({ type: 'Text', text: /^[○◔◑◕●]$/ })
+    expect(gauges).toHaveLength(1)
+    expect(gauges[0]?.props.color).toBe('error')
     await ui.unmount()
+
+    const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    expect(await desktop.findAll({ type: 'Svg' })).toHaveLength(1)
+    await desktop.unmount()
   })
 })
 

@@ -1,7 +1,7 @@
 {
   "name": "pulse-and-pause",
-  "version": "1.0.1",
-  "description": "The pulse of every session in one band above the prompt, and an orderly request to Claude to pause or shut down: Pause has Claude finish what is running, save its state and wait, in this session or in all of them; Shutdown pauses them the same way, then shuts the computer down, puts it to sleep or hibernates it, as soon as possible or at a set time. The band shows tasks and background runs, all sessions, context weather with the auto-compact threshold and a forecast, usage limits, the prompt-cache countdown with keep-warm (on by default) and a Compact button. German and English.",
+  "version": "1.1.0",
+  "description": "The pulse of every session in one band above the prompt, and an orderly request to Claude to pause or shut down: Pause has Claude finish what is running, save its state and wait, in this session or in all of them; Shutdown pauses them the same way, then shuts the computer down, puts it to sleep or hibernates it, as soon as possible or at a set time. The band shows tasks and background runs, all sessions, the context with the auto-compact threshold and a forecast, the plan's usage limits (5 hours, week, a model's week), the prompt-cache countdown with keep-warm (on by default) and a Compact button, each value with a small gauge. German and English.",
   "author": { "name": "Sven Moderow", "url": "https://github.com/DarthSonic" },
   "homepage": "https://github.com/DarthSonic/pulse-and-pause",
   "repository": "https://github.com/DarthSonic/pulse-and-pause",
@@ -34,9 +34,16 @@
     "taskProgress": {
       "type": "string",
       "title": "Task progress in the band",
-      "description": "on: while Claude works through a task list, a row under the bar shows how many tasks are done, the one at work and since when; off: none.",
+      "description": "on: while Claude works through a task list, a row in the band shows how many tasks are done, the one at work and since when; off: none.",
       "default": "on",
       "options": ["on", "off"]
+    },
+    "usageLimits": {
+      "type": "string",
+      "title": "Usage limits in the band",
+      "description": "always: a row shows the plan's limits with when they start over (in the desktop app the 5 hours, the week and a model's week such as Fable, elsewhere the 5 hours and the week); warn: only limits from 80 % on; off: none. Keep-warm stops at 90 % either way.",
+      "default": "always",
+      "options": ["always", "warn", "off"]
     },
     "notifications": {
       "type": "string",

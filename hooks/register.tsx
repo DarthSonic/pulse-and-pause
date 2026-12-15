@@ -45,22 +45,28 @@ import {
   pauseSigns,
   refreshCost,
   remainingMinutes,
-  resetClock,
+  RING_SIZE,
+  appUsageOf,
+  contextShare,
+  contextTone,
+  gaugeSign,
+  mergeUsage,
+  resetMinute,
+  ringSvg,
+  usageGroups,
+  usageModeOf,
   usageStopping,
   usageToShow,
   remainingShare,
-  svgBar,
-  svgBarHeight,
-  terminalBar,
-  terminalWeather,
+  resetClock,
   thresholdPercent,
   fillAgainst,
   compactWindowOf,
   ttlFromTranscript,
   turnsToCompact,
-  weather,
   withGrowth,
 } from './logic'
+import type { GaugeTone, UsageMode, UsageReading } from './logic'
 import {
   PAUSE_TOOL_NAME,
   askAboveMinutes,
@@ -148,7 +154,7 @@ import {
 } from './shutdown'
 
 // Written at every load: which code a session runs, read off the state file on disk.
-const CODE_VERSION = '1.0.1'
+const CODE_VERSION = '1.1.0'
 
 const lastResponseAt = atom({ plugin: 'pulse-and-pause', key: 'lastResponseAt' } as const, null)
 const ttl = atom({ plugin: 'pulse-and-pause', key: 'ttl' } as const, null)
@@ -293,6 +299,7 @@ async function tick($: EngineInterface): Promise<void> {
   await syncCollapsedStatus($)
   // The subagents' rows: their states, at most every 10 s (1.0.0).
   await refreshAgentStates($).catch(() => undefined)
+  await askAfterReset($, at).catch(() => undefined)
 }
 
 // Claude's task list, read off the task tools as they run (local test, 2026-11-25): TaskCreate adds one, TaskUpdate
@@ -748,16 +755,106 @@ async function refreshContext($: EngineInterface): Promise<void> {
   const { context: c, rateLimits } = await $.session.usage()
   const fill: ContextFill = fillAgainst(c, await read($, compactWindow))
   await update($, context, () => fill)
-  await update($, usageWindows, () => usageOf(rateLimits))
+  await noteEngineUsage($, rateLimits)
 }
 
 // The usage windows as the mod keeps them (0.10.0): kind, share used, when they start over.
-function usageOf(windows: readonly { kind: string; percentUsed: number; resetsAt?: string }[] | undefined) {
+function usageOf(windows: readonly { kind: string; percentUsed: number; resetsAt?: string }[] | undefined): UsageReading[] {
   return (windows ?? []).map(w => ({
     kind: w.kind,
     percentUsed: w.percentUsed,
     ...(w.resetsAt === undefined ? {} : { resetsAt: w.resetsAt }),
   }))
+}
+
+// ── The plan's limits from the desktop app (1.1.0) ────────────────────────────────────────────────────────────────
+// The desktop app's own MCP server answers `get_usage` with what its usage card shows: the five hours, the week and
+// each model's week (Fable), with when each starts over (read 2026-12-15). Claude Code's own readings (`rateLimits`)
+// know the first two alone, and only from the session's last response: they stand where the server is absent (Claude
+// Code in a terminal) or has not answered for a while. Asked at the start, whenever a reading moves a whole point, once
+// a window has started over, and every five minutes, since other sessions, claude.ai and the phone spend the same
+// limits. It only reads.
+const APP_SERVER = 'ccd_session_mgmt'
+const APP_USAGE_POLL_MS = 5 * 60_000
+/** Past this without an answer of the app's (two polls missed), Claude Code's own readings stand again. */
+const APP_USAGE_STALE_MS = 11 * 60_000
+// The app's last answer and when it came; Claude Code's own last readings. The band shows the app's while it is
+// fresh, each of the five hours and the week at least as full as Claude Code's own reading of it.
+let appUsage: UsageReading[] | null = null
+let appUsageAt: number | null = null
+let engineUsage: UsageReading[] = []
+let isReadingAppUsage = false
+let appUsageStarted = false
+// The reset minute the app was last asked again for: a window that started over is asked for once.
+let resetAskedFor: number | null = null
+// The option `usageLimits`: the limits row always, from 80 % on, or not at all.
+let usageMode: UsageMode = 'always'
+
+// What the band shows of the two: the app's while fresh, else Claude Code's own.
+async function showUsage($: EngineInterface): Promise<void> {
+  const at = await $.clock.now()
+  const isAppFresh = appUsage !== null && appUsageAt !== null && at - appUsageAt < APP_USAGE_STALE_MS
+  const shown = isAppFresh && appUsage !== null ? mergeUsage(appUsage, engineUsage) : engineUsage
+  if (!isAppFresh) appUsage = null
+  await update($, usageWindows, () => shown)
+}
+
+async function refreshAppUsage($: EngineInterface): Promise<void> {
+  if (isReadingAppUsage) return
+  isReadingAppUsage = true
+  let windows: UsageReading[] | null = null
+  try {
+    const connected = await $.mcp.connect(APP_SERVER)
+    if (connected.isConnected) {
+      const result = await $.mcp.call(connected.server, 'get_usage', {})
+      const text = result.isError ? '' : result.content.map(block => (block.type === 'text' ? (block.text ?? '') : '')).join('')
+      windows = text === '' ? null : appUsageOf(text)
+    }
+  } catch {
+    // No such server here, or it failed: Claude Code's own readings stand.
+  } finally {
+    isReadingAppUsage = false
+  }
+  if (windows !== null) {
+    appUsage = windows
+    appUsageAt = await $.clock.now()
+    await showUsage($)
+  } else if (appUsage !== null) {
+    // No answer: once the app's last one is stale, Claude Code's own readings stand again.
+    await showUsage($)
+  }
+}
+
+// Claude Code's own readings, from the session's last response. A reading that moved asks the app again.
+async function noteEngineUsage(
+  $: EngineInterface,
+  rateLimits: readonly { kind: string; percentUsed: number; resetsAt?: string }[] | undefined,
+  hasMoved = false,
+): Promise<void> {
+  engineUsage = usageOf(rateLimits)
+  await showUsage($)
+  if (hasMoved) void refreshAppUsage($)
+}
+
+function startAppUsage($: EngineInterface): void {
+  if (appUsageStarted) return
+  appUsageStarted = true
+  $.clock.every(APP_USAGE_POLL_MS, () => {
+    void refreshAppUsage($)
+  })
+}
+
+// Once a window has started over, its old share is past: the app is asked again, once for each reset (the latest that
+// has passed, so a second window's reset counts too while Claude Code's old readings still stand).
+async function askAfterReset($: EngineInterface, at: number): Promise<void> {
+  const passed = (await read($, usageWindows))
+    .map(window => resetMinute(window.resetsAt))
+    .filter((minute): minute is number => minute !== null && minute * 60_000 <= at)
+    .sort((a, b) => a - b)
+    .at(-1)
+  if (passed === undefined || passed === resetAskedFor) return
+  resetAskedFor = passed
+  await refreshAppUsage($)
 }
 
 // The compaction window can change within a long turn (`/autocompact 700k`): read again as Claude Code measures, at
@@ -1233,15 +1330,17 @@ async function keepWarmTick($: EngineInterface): Promise<void> {
   await settleUnused($)
   if (!(await read($, keepWarm))) return
   // A usage window at or past 90 %: no refresh spends the last of it (0.10.0). Once it starts over, keep-warm goes on.
-  const stopping = usageStopping(await read($, usageWindows))
+  // A model's week counts where the session runs that model (1.1.0).
+  const stopping = usageStopping(await read($, usageWindows), await sessionModel($))
   const held = await read($, keepWarmNote)
   if (stopping !== null) {
     if (held === null) await update($, keepWarmNote, () => 'limit')
-    const said = `${stopping.kind}@${stopping.resetsAt ?? ''}`
+    // By the reset's minute: the app names it with milliseconds that change from one answer to the next.
+    const said = `${stopping.kind}:${stopping.label ?? ''}@${resetMinute(stopping.resetsAt) ?? ''}`
     if (usageStopSaid !== said) {
       usageStopSaid = said
       const t = strings(await currentLang($), shutdownMode)
-      $.ui.log(t.keepWarmLimitLog(t.usageWindow(stopping.kind), Math.round(stopping.percentUsed)))
+      $.ui.log(t.keepWarmLimitLog(t.usageWindow(stopping.kind, stopping.label), Math.round(stopping.percentUsed)))
     }
     return
   }
@@ -2591,6 +2690,7 @@ async function noteSessionStart($: EngineInterface, askAbove: number, startInput
   startTicker($)
   startKeepWarm($)
   startHeartbeat($)
+  startAppUsage($)
   await registerPauseTool($, askAbove)
   await registerSessionsTool($)
   await registerScheduleTool($)
@@ -2633,6 +2733,13 @@ export const register: Register = (on, options) => {
   isRefreshing = false
   usageStopSaid = null
   retryAt = 0
+  appUsage = null
+  appUsageAt = null
+  engineUsage = []
+  isReadingAppUsage = false
+  appUsageStarted = false
+  resetAskedFor = null
+  usageMode = usageModeOf(options.usageLimits)
   fallbackLang = langOf(options.language) ?? langOf(runtimeLocale()) ?? 'en'
 
   on('session.start', async ($, e, next) => {
@@ -2654,6 +2761,7 @@ export const register: Register = (on, options) => {
     startTicker($)
     startKeepWarm($)
     startHeartbeat($)
+    startAppUsage($)
     // The rest right after, unawaited (measured 2026-11-24: about 0.9 s per session that the start waited for): the
     // state file's version with its second look, the transcript, the tools. The band fills in as each lands.
     void (async () => {
@@ -2665,6 +2773,7 @@ export const register: Register = (on, options) => {
       void checkShutdown($).catch(() => undefined)
       await noteEstimateRuleAsked($)
       await refreshContext($)
+      await refreshAppUsage($)
       await refreshThreshold($)
       await tick($)
       await detectFromTranscript($)
@@ -2730,7 +2839,7 @@ export const register: Register = (on, options) => {
 
   on('session.measure', async ($, e, next) => {
     const result = await next(e)
-    if (e.changed.includes('rateLimits')) await update($, usageWindows, () => usageOf(e.rateLimits))
+    if (e.changed.includes('rateLimits')) await noteEngineUsage($, e.rateLimits, true)
     if (e.changed.includes('context')) {
       // The event never carries the breakdown: the window is the one refreshThreshold read last.
       const fill: ContextFill = fillAgainst(e.context, await read($, compactWindow))
@@ -3184,13 +3293,24 @@ export const register: Register = (on, options) => {
     // After a compaction or a switch of model the cache is gone, whatever time the old one had left (0.10.3).
     const lifeShare = remainingShare(last, life?.minutes ?? null, at)
     const share = lifeShare !== null && (await read($, cacheGoneAt)) !== null ? 0 : lifeShare
-    const sky = weather(fill?.percent ?? null, limit.percent)
-    const isStorm = sky === '⛈️'
-    // A terminal gets narrow signs: an emoji's width differs between terminals and Claude Code (see terminalWeather).
+    // A terminal gets narrow signs: an emoji's width differs between terminals and Claude Code (2026-10-14).
     const isTerminal = e.surface === 'terminal'
     const signs = pauseSigns(isTerminal)
-    const terminalSky = terminalWeather(sky)
-    const skyText = isTerminal ? <Text color={terminalSky.tone}>{terminalSky.sign}</Text> : <Text>{sky}</Text>
+    // The gauges (1.1.0): a ring beside each value where the surface draws pictures, a circle in quarters in a terminal
+    // (and wherever no picture is drawn), each in its own colour; grey while nothing is known.
+    const SvgElement = !isTerminal && 'Svg' in elements ? elements.Svg : null
+    const gauge = (key: string, gaugeShare: number | null, gaugeTone: GaugeTone | null, alt: string, keepsLit = false) =>
+      SvgElement === null ? (
+        <Text key={key} {...(gaugeTone === null ? { dimColor: true } : { color: gaugeTone })}>
+          {gaugeSign(gaugeShare, keepsLit)}
+        </Text>
+      ) : (
+        <SvgElement key={key} source={ringSvg(gaugeShare, gaugeTone)} alt={alt} width={RING_SIZE} height={RING_SIZE} />
+      )
+    // The context on its way to auto-compact: full at the threshold, coloured where the weather turned before 1.1.0.
+    const ctxShare = contextShare(fill?.percent ?? null, limit.percent)
+    const ctxTone = ctxShare === null ? null : contextTone(ctxShare)
+    const isStorm = ctxTone === 'error'
     const fillText = fill?.percent === null || fill?.percent === undefined ? '–' : `${fill.percent} %`
 
     const cacheText =
@@ -3224,7 +3344,7 @@ export const register: Register = (on, options) => {
               : note === 'cold'
                 ? t.keepWarmCold
             : note === 'limit'
-              ? t.keepWarmLimit(Math.round(usageStopping(await read($, usageWindows))?.percentUsed ?? 90))
+              ? t.keepWarmLimit(Math.round(usageStopping(await read($, usageWindows), await read($, mainModel))?.percentUsed ?? 90))
               : t.keepWarmMissed
     // Spelled out in the desktop app („☑ Cache warm halten (2× aufgefrischt)“), short in a terminal („[✓] Keep-warm ↻2“).
     const refreshCount = !isKeptWarm || refreshes <= 0 ? '' : isTerminal ? ` ↻${refreshes}` : ` ${t.keepWarmRefreshes(refreshes)}`
@@ -3402,14 +3522,6 @@ export const register: Register = (on, options) => {
     runLines.forEach((line, index) => {
       status.push({ key: index === 0 ? 'runs' : `runs-${index + 1}`, text: line.text, color: 'subtle', hasEstimateButton: index === estimateRow })
     })
-    // Usage windows from 80 % on, fullest first: yellow, red from 95 % (0.10.0).
-    for (const { reading, tone } of usageToShow(await read($, usageWindows))) {
-      status.push({
-        key: `usage-${reading.kind}`,
-        text: t.usageLine(t.usageWindow(reading.kind), Math.round(reading.percentUsed), resetClock(reading.resetsAt, at, lang)),
-        color: tone,
-      })
-    }
     // About how many turns until auto-compact, from 10 on, yellow from 3 (0.10.0). Only where the session reports its
     // own threshold: with auto-compact off, or none reported, nothing is forecast.
     if (!limit.isFallback && fill?.tokens !== null && fill?.tokens !== undefined && !compacting) {
@@ -3466,25 +3578,27 @@ export const register: Register = (on, options) => {
         </Box>
       )
 
-    // The cache's time left as a line of its own over the band's width, coloured as the cache text: a terminal draws
-    // it in line signs, the other surfaces as a picture a few pixels high.
-    let bar = null
-    if (isTerminal) {
-      const cells = terminalBar(share, e.props.bodyColumns)
-      bar = (
-        <Box flexDirection="row">
-          {cells.lit === '' ? null : <Text color={tone}>{cells.lit}</Text>}
-          {cells.spent === '' ? null : <Text dimColor>{cells.spent}</Text>}
+    // The limits row (1.1.0), where the cache bar stood: the usage windows, each with its gauge, the five hours first;
+    // windows that start over together name it once, after the last of them. With the option `warn` only windows from
+    // 80 % on, with `off` none. The words keep the default colour until a window turns yellow or red.
+    const shownUsage = usageGroups(usageToShow(await read($, usageWindows), usageMode), at, lang)
+    const limitsRow =
+      shownUsage.length === 0 ? null : (
+        <Box flexDirection="row" flexWrap="wrap" gap={isTerminal ? 2 : 1}>
+          {shownUsage.map(({ reading, tone: windowTone, reset, sharedBy }) => {
+            const key = `usage-${reading.kind}${reading.label === undefined ? '' : `-${reading.label}`}`
+            const words =
+              `${t.usageName(reading.kind, reading.label, isTerminal)} ${Math.round(reading.percentUsed)} %` +
+              (reset === null ? '' : t.usageReset(reset, sharedBy, isTerminal))
+            return (
+              <Box key={key} flexDirection="row" gap={1} alignItems="center">
+                {gauge(`${key}-gauge`, reading.percentUsed / 100, windowTone, words)}
+                <Text {...(windowTone === 'success' ? {} : { color: windowTone })}>{words}</Text>
+              </Box>
+            )
+          })}
         </Box>
       )
-    } else if ('Svg' in elements) {
-      const { Svg } = elements
-      // Where the status row follows, the picture keeps as much room below the bar as above it.
-      const hasRoomBelow = statusRows !== null
-      bar = (
-        <Svg source={svgBar(share, hasRoomBelow)} alt={t.cacheBarAlt(cacheText)} height={svgBarHeight(hasRoomBelow)} />
-      )
-    }
 
     // The press's own hook opens the overview (below); beneath it this writes the sign of life and the view it draws.
     const onSessions = async () => {
@@ -3538,24 +3652,29 @@ export const register: Register = (on, options) => {
     // readings, on the left, a spacing step between the two rows (2026-11-09): beside the readings they had no room,
     // and the person chose a band one row taller that never changes its height over icons alone or words shown on
     // hover, the buttons first. Compact comes first, then Sessions (the person's order).
+    // Each value with its gauge in front (1.1.0): the cache's ring empties with its time left, the context's fills on
+    // its way to auto-compact and took the weather's place.
+    const contextText = isTerminal
+      ? `${t.ctx} ${fillText} / ${limit.percent} %${limit.isFallback ? '*' : ''}`
+      : t.context(fillText, limit.percent, limit.isFallback)
+    const align = isTerminal ? {} : { alignItems: 'center' as const }
     const readings = (
-      <Box flexDirection="row" gap={1} {...(isTerminal ? {} : { marginTop: 'sm' as const })}>
-        <Box {...keep}>
+      <Box flexDirection="row" gap={1} {...align} {...(isTerminal ? {} : { marginTop: 'sm' as const })}>
+        <Box flexDirection="row" gap={1} {...align} {...keep}>
+          {gauge('cache-gauge', share, share === null ? null : cacheTone(share), cacheText, true)}
           <Text color={tone} wrap="truncate-end">
             {`${cacheText}${ttlNote}${hits}`}
           </Text>
         </Box>
         {keepWarmControl}
-        <Box flexDirection="row" gap={1} {...keep}>
-          {skyText}
-          {isExpired ? null : (
-            <Text>
-              {isTerminal
-                ? `${t.ctx} ${fillText} / ${limit.percent} %${limit.isFallback ? '*' : ''}`
-                : t.context(fillText, limit.percent, limit.isFallback)}
-            </Text>
-          )}
-        </Box>
+        {/* With the cache expired the context goes, its gauge too: a ring without its words said nothing (the
+            person, 2026-12-15, from the picture of 1.1.0). */}
+        {isExpired ? null : (
+          <Box flexDirection="row" gap={1} {...align} {...keep}>
+            {gauge('context-gauge', ctxShare, ctxTone, contextText)}
+            <Text>{contextText}</Text>
+          </Box>
+        )}
       </Box>
     )
     const buttons = (
@@ -3588,7 +3707,7 @@ export const register: Register = (on, options) => {
           topRow
         )}
         {isTerminal ? null : readings}
-        {bar}
+        {limitsRow}
         {statusRows}
       </Box>,
     )
@@ -3614,7 +3733,8 @@ export const register: Register = (on, options) => {
     // The minute's tick redraws it; the clock itself keeps it right before the first tick.
     const at = Math.max(await read($, now), await $.clock.now())
     const rows = await read($, sessionsView)
-    const usage = await read($, usageWindows)
+    // All windows, the option aside: the overview is opened on purpose. In the band's order (1.1.0).
+    const usage = usageToShow(await read($, usageWindows)).map(({ reading }) => reading)
     const minutesSince = (from: number | null | undefined) =>
       from === null || from === undefined ? null : Math.max(0, Math.floor((at - from) / 60_000))
     const plan = await livePlan($)
@@ -3628,7 +3748,7 @@ export const register: Register = (on, options) => {
         {usage.length === 0 ? null : (
           <Text dimColor wrap="truncate-end">
             {usage
-              .map(w => t.usageLine(t.usageWindow(w.kind), Math.round(w.percentUsed), resetClock(w.resetsAt, at, lang)))
+              .map(w => t.usageLine(t.usageWindow(w.kind, w.label), Math.round(w.percentUsed), resetClock(w.resetsAt, at, lang)))
               .join('  ·  ')}
           </Text>
         )}

@@ -2,8 +2,19 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import {
+  appUsageOf,
   cacheReadRatio,
   cacheTone,
+  contextShare,
+  contextTone,
+  gaugeSign,
+  mergeUsage,
+  resetMinute,
+  ringSvg,
+  usageCounts,
+  usageGroups,
+  usageModeOf,
+  usageTone,
   cacheWriteRatio,
   chunkSummary,
   compactionChange,
@@ -24,15 +35,11 @@ import {
   remainingMinutes,
   remainingShare,
   resetClock,
-  svgBar,
-  terminalBar,
-  terminalWeather,
   thresholdPercent,
   ttlFromTranscript,
   turnsToCompact,
   usageStopping,
   usageToShow,
-  weather,
   withGrowth,
 } from '../hooks/logic'
 import { agentLabel, agentStateOf, runRows } from '../hooks/pause'
@@ -176,22 +183,120 @@ describe('keep-warm’s balance', () => {
   })
 })
 
-// The usage windows (0.10.0): shown from 80 %, red from 95 %, keep-warm stops from 90 %.
+// The usage windows (0.10.0; the limits row and the app's windows 1.1.0): green, yellow from 80 %, red from 95 %;
+// keep-warm stops from 90 % of a window that counts for the session.
 describe('the usage windows', () => {
-  test('from 80 % on, fullest first; red from 95 %; keep-warm stops from 90 %', async () => {
+  // What the desktop app's server answered get_usage with on 2026-12-15, cut to what the mod reads.
+  const APP_ANSWER = JSON.stringify({
+    plan: {
+      status: 'ok',
+      plan: 'Max',
+      windows: [
+        { label: '5-hour limit', percentUsed: 67, resetsAt: '2026-12-15T13:00:00.669Z', resetsIn: '26m' },
+        { label: 'Weekly · all models', percentUsed: 50, resetsAt: '2026-12-19T20:00:00.669Z', resetsIn: '4d 7h' },
+        { label: 'Weekly · Fable', percentUsed: 23, resetsAt: '2026-12-19T20:00:00.669Z', resetsIn: '4d 7h' },
+      ],
+      extraUsage: { enabled: false, currency: 'USD' },
+    },
+    context: {},
+  })
+
+  test('the app’s answer gives the five hours, the week and a model’s week; anything else gives nothing', async () => {
+    expect(appUsageOf(APP_ANSWER)).toEqual([
+      { kind: 'five_hour', percentUsed: 67, resetsAt: '2026-12-15T13:00:00.669Z' },
+      { kind: 'seven_day', percentUsed: 50, resetsAt: '2026-12-19T20:00:00.669Z' },
+      { kind: 'model', label: 'Fable', percentUsed: 23, resetsAt: '2026-12-19T20:00:00.669Z' },
+    ])
+    // A window the mod does not know keeps the app's words.
+    const odd = JSON.stringify({ plan: { status: 'ok', windows: [{ label: 'Monthly cap', percentUsed: 5 }, { label: 'Weekly · Opus', percentUsed: 1 }] } })
+    expect(appUsageOf(odd)).toEqual([
+      { kind: 'other', label: 'Monthly cap', percentUsed: 5 },
+      { kind: 'model', label: 'Opus', percentUsed: 1 },
+    ])
+    expect(appUsageOf(JSON.stringify({ plan: { status: 'not_applicable' } }))).toBeNull()
+    expect(appUsageOf(JSON.stringify({ plan: { status: 'unavailable', windows: [] } }))).toBeNull()
+    expect(appUsageOf('not json')).toBeNull()
+    expect(appUsageOf('null')).toBeNull()
+    expect(appUsageOf(JSON.stringify({ plan: { status: 'ok', windows: [{ label: 'x' }, null, { percentUsed: 3 }] } }))).toEqual([])
+  })
+
+  test('all of them by default, the five hours first; warn from 80 % on; off none; the colours by threshold', async () => {
+    const windows = [
+      { kind: 'model', label: 'Fable', percentUsed: 23 },
+      { kind: 'seven_day', percentUsed: 81 },
+      { kind: 'spend_limit', percentUsed: 40 },
+      { kind: 'five_hour', percentUsed: 96.5 },
+    ]
+    expect(usageToShow(windows).map(({ reading, tone }) => [reading.kind, tone])).toEqual([
+      ['five_hour', 'error'],
+      ['seven_day', 'warning'],
+      ['model', 'success'],
+      ['spend_limit', 'success'],
+    ])
+    expect(usageToShow(windows, 'warn').map(({ reading }) => reading.kind)).toEqual(['five_hour', 'seven_day'])
+    expect(usageToShow(windows, 'off')).toEqual([])
+    expect(usageToShow([{ kind: 'five_hour', percentUsed: 79.9 }], 'warn')).toEqual([])
+    expect([usageTone(0), usageTone(79.9), usageTone(80), usageTone(94.9), usageTone(95)]).toEqual([
+      'success',
+      'success',
+      'warning',
+      'warning',
+      'error',
+    ])
+    expect([usageModeOf(undefined), usageModeOf('warn'), usageModeOf('off'), usageModeOf('loud')]).toEqual(['always', 'warn', 'off', 'always'])
+  })
+
+  test('keep-warm stops from 90 % of a window that counts: a model’s week only where the session runs that model', async () => {
     const windows = [
       { kind: 'seven_day', percentUsed: 81 },
       { kind: 'five_hour', percentUsed: 96.5 },
       { kind: 'spend_limit', percentUsed: 40 },
     ]
-    expect(usageToShow(windows).map(({ reading, tone }) => [reading.kind, tone])).toEqual([
-      ['five_hour', 'error'],
-      ['seven_day', 'warning'],
-    ])
-    expect(usageToShow([{ kind: 'five_hour', percentUsed: 79.9 }])).toEqual([])
     expect(usageStopping(windows)?.kind).toBe('five_hour')
     expect(usageStopping([{ kind: 'five_hour', percentUsed: 89 }])).toBeNull()
     expect(usageStopping([{ kind: 'seven_day', percentUsed: 90 }])?.kind).toBe('seven_day')
+    const fable = { kind: 'model', label: 'Fable', percentUsed: 93 }
+    expect(usageStopping([fable], 'claude-fable-5-2')?.label).toBe('Fable')
+    expect(usageStopping([fable], 'claude-opus-5-5')).toBeNull()
+    expect(usageStopping([fable], null)).toBeNull()
+    expect(usageCounts({ kind: 'five_hour', percentUsed: 1 }, null)).toBe(true)
+    expect(usageCounts({ kind: 'model', percentUsed: 1 }, 'claude-fable-5-2')).toBe(false)
+  })
+
+  test('the same reset compares by its minute; the app’s five hours and week take Claude Code’s fuller reading', async () => {
+    // The app's milliseconds change from one answer to the next; Claude Code names none (2026-12-15).
+    expect(resetMinute('2026-12-19T20:00:00.669Z')).toBe(resetMinute('2026-12-19T20:00:00.113Z'))
+    expect(resetMinute('2026-12-19T20:00:00.000Z')).toBe(resetMinute('2026-12-19T20:00:00.669Z'))
+    expect(resetMinute(undefined)).toBeNull()
+    expect(resetMinute('soon')).toBeNull()
+    const app = [
+      { kind: 'five_hour', percentUsed: 67, resetsAt: '2026-12-15T13:00:00.669Z' },
+      { kind: 'seven_day', percentUsed: 50, resetsAt: '2026-12-19T20:00:00.669Z' },
+      { kind: 'model', label: 'Fable', percentUsed: 23, resetsAt: '2026-12-19T20:00:00.669Z' },
+    ]
+    const merged = mergeUsage(app, [
+      { kind: 'five_hour', percentUsed: 70.4, resetsAt: '2026-12-15T13:00:00.000Z' },
+      { kind: 'seven_day', percentUsed: 40, resetsAt: '2026-12-19T20:00:00.000Z' },
+    ])
+    expect(merged.map(w => w.percentUsed)).toEqual([70.4, 50, 23])
+    // A reading of a window gone by (another reset) counts for nothing.
+    expect(mergeUsage(app, [{ kind: 'five_hour', percentUsed: 99, resetsAt: '2026-12-15T08:00:00.000Z' }])[0]?.percentUsed).toBe(67)
+  })
+
+  test('windows that start over at the same minute name it once, after the last of them', async () => {
+    const now = new Date(2026, 11, 15, 12, 30).getTime()
+    const saturday = new Date(2026, 11, 19, 21, 0).toISOString()
+    const shown = usageToShow([
+      { kind: 'five_hour', percentUsed: 67, resetsAt: new Date(2026, 11, 15, 14, 0).toISOString() },
+      { kind: 'seven_day', percentUsed: 50, resetsAt: saturday },
+      { kind: 'model', label: 'Fable', percentUsed: 23, resetsAt: saturday },
+    ])
+    expect(usageGroups(shown, now, 'de').map(({ reading, reset, sharedBy }) => [reading.kind, reset, sharedBy])).toEqual([
+      ['five_hour', '14:00', 1],
+      ['seven_day', null, 0],
+      ['model', 'Sa 21:00', 2],
+    ])
+    expect(usageGroups(usageToShow([{ kind: 'five_hour', percentUsed: 1 }]), now, 'de')[0]?.reset).toBeNull()
   })
 
   test('the reset as a clock time, with the weekday where it is not today', async () => {
@@ -225,25 +330,27 @@ describe('the cache countdown', () => {
     expect(cacheTone(0.2)).toBe('error')
   })
 
-  test('the terminal bar spans the band and keeps one cell lit until the end', async () => {
-    expect(terminalBar(1, 80)).toEqual({ lit: '━'.repeat(80), spent: '' })
-    expect(terminalBar(0.5, 80)).toEqual({ lit: '━'.repeat(40), spent: '─'.repeat(40) })
-    expect(terminalBar(0.001, 80)).toEqual({ lit: '━', spent: '─'.repeat(79) })
-    expect(terminalBar(0, 80)).toEqual({ lit: '', spent: '─'.repeat(80) })
-    expect(terminalBar(null, 80)).toEqual({ lit: '', spent: '─'.repeat(80) })
+  // The gauges (1.1.0) took the place of the bar over the band's width.
+  test('a terminal’s gauge is a circle in quarters; the cache’s stays lit while any of it is left', async () => {
+    expect([0, 0.1, 0.25, 0.5, 0.6, 0.76, 0.9, 1].map(share => gaugeSign(share))).toEqual(['○', '○', '◔', '◑', '◑', '◕', '◕', '●'])
+    expect(gaugeSign(null)).toBe('○')
+    expect(gaugeSign(1.4)).toBe('●')
+    expect([0, 0.01, 0.25, 0.26, 0.99].map(share => gaugeSign(share, true))).toEqual(['○', '◔', '◔', '◑', '●'])
+    // One code point each, none an emoji (Cascadia carries all five). ○ ● ◑ are of ambiguous East Asian width: a
+    // terminal set to draw those wide (a CJK locale) would take two columns.
+    for (const sign of ['○', '◔', '◑', '◕', '●']) expect([...sign].length).toBe(1)
   })
 
-  test('the picture bar is a grey track, lit in the cache colour for what is left', async () => {
-    // 10 px between the row above and the bar (2026-11-09).
-    expect(svgBar(0.5)).toContain('<rect y="10" height="4" width="2000" fill="#f5a524"/>')
-    expect(svgBar(0.5)).toContain('height="14" viewBox="0 0 4000 14"')
-    expect(svgBar(0.9)).toContain('fill="#30a46c"')
-    expect(svgBar(0.1)).toContain('fill="#e5484d"')
-    expect(svgBar(0)).not.toContain('#e5484d')
-    expect(svgBar(null)).toContain('preserveAspectRatio="none"')
-    // Above a status row the picture keeps room below the bar too (0.9.3).
-    expect(svgBar(0.5, true)).toContain('height="20" viewBox="0 0 4000 20"')
-    expect(svgBar(0.5, true)).toContain('<rect y="10" height="4" width="2000" fill="#f5a524"/>')
+  test('the picture’s gauge is a ring, lit clockwise from the top in its colour', async () => {
+    const half = ringSvg(0.5, 'warning')
+    expect(half).toContain('width="16" height="16" viewBox="0 0 16 16"')
+    expect(half).toContain('stroke="#808080" stroke-opacity="0.25"')
+    expect(half).toContain('stroke="#f5a524" stroke-dasharray="18.85 37.70"')
+    expect(half).toContain('transform="rotate(-90 8 8)"')
+    expect(ringSvg(0.9, 'success')).toContain('stroke="#30a46c"')
+    expect(ringSvg(1, 'error')).toContain('<circle cx="8" cy="8" r="6" fill="none" stroke-width="3" stroke="#e5484d"/>')
+    // Nothing lit: the grey track alone.
+    for (const svg of [ringSvg(0, 'error'), ringSvg(null, null), ringSvg(0.5, null)]) expect(svg.match(/<circle/g)?.length).toBe(1)
   })
 })
 
@@ -298,16 +405,13 @@ describe('the session readings', () => {
     expect(hitRate({ input_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 })).toBeNull()
   })
 
-  test('weather follows the share of the auto-compact threshold', async () => {
-    expect(weather(41, 83)).toBe('☀️')
-    expect(weather(50, 83)).toBe('🌧️')
-    expect(weather(67, 83)).toBe('⛈️')
-    expect(weather(null, 83)).toBe('☀️')
-    expect(terminalWeather('☀️')).toEqual({ sign: '☼', tone: 'warning' })
-    expect(terminalWeather('🌧️')).toEqual({ sign: '≋', tone: 'suggestion' })
-    expect(terminalWeather('⛈️')).toEqual({ sign: '↯', tone: 'error' })
+  test('the context gauge fills against the auto-compact threshold, coloured where the weather turned', async () => {
+    expect(contextShare(41.5, 83)).toBe(0.5)
+    expect(contextShare(90, 83)).toBe(1)
+    expect(contextShare(null, 83)).toBeNull()
+    expect([contextTone(0.5), contextTone(0.51), contextTone(0.8), contextTone(0.81)]).toEqual(['success', 'warning', 'warning', 'error'])
     // One code point each, none an emoji: every terminal draws them one column wide.
-    for (const sign of ['☼', '≋', '↯', '❚', '►']) expect([...sign].length).toBe(1)
+    for (const sign of ['❚', '►']) expect([...sign].length).toBe(1)
     expect(pauseSigns(true)).toEqual({ requested: '❚❚' })
     expect(pauseSigns(false)).toEqual({ requested: '⏳' })
   })
@@ -410,8 +514,11 @@ describe('the band', () => {
     nothingBeneath(on)
     const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' })
     expect((await terminal.find({ key: 'pause' }))?.props.label).toBe('Pause')
-    expect((await terminal.find({ type: 'Text', text: /^☼$/ }))?.props.color).toBe('warning')
-    expect(await terminal.find({ type: 'Text', text: /️|[☀🌧⛈⏸⏳▶]/u })).toBeUndefined()
+    // Nothing known yet: the gauges of cache and context stand dim and empty (1.1.0).
+    const gauges = await terminal.findAll({ type: 'Text', text: /^○$/ })
+    expect(gauges).toHaveLength(2)
+    for (const gauge of gauges) expect(gauge.props.dimColor).toBe(true)
+    expect(await terminal.find({ type: 'Text', text: /️|[☀🌧⛈⏸⏳▶☼≋↯]/u })).toBeUndefined()
     expect((await terminal.findAll({ type: 'Box' })).filter(box => box.props.marginTop !== undefined)).toHaveLength(0)
     await terminal.unmount()
 
@@ -429,19 +536,30 @@ describe('the band', () => {
       'shutdown',
     ])
     expect(await desktop.find({ key: 'hint-pause-words' })).toBeUndefined()
-    expect(await desktop.find({ type: 'Text', text: /^☀️$/u })).toBeDefined()
+    // The weather's emoji gave way to the context's ring (1.1.0).
+    expect(await desktop.find({ type: 'Text', text: /[☀🌧⛈]/u })).toBeUndefined()
     await desktop.unmount()
   })
 
-  test('the cache bar has a line of its own: line signs over the band’s width in a terminal, a picture elsewhere', async ($, on) => {
+  test('each value has its gauge beside it, and no bar runs over the band’s width (1.1.0)', async ($, on) => {
     mock.store(on)
     nothingBeneath(on)
     const terminal = await $.ui.mount({ ...BAND, surface: 'terminal' })
-    expect(await terminal.find({ type: 'Text', text: /^─{160}$/ })).toBeDefined()
+    expect(await terminal.find({ type: 'Text', text: /[━─]{8}/ })).toBeUndefined()
+    expect(await terminal.find({ type: 'Svg' })).toBeUndefined()
     await terminal.unmount()
 
     const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' })
-    expect((await desktop.find({ type: 'Svg' }))?.props.height).toBe(14)
+    const rings = await desktop.findAll({ type: 'Svg' })
+    expect(rings.map(ring => [ring.props.width, ring.props.height])).toEqual([
+      [16, 16],
+      [16, 16],
+    ])
+    // Each ring says in words what it shows; nothing is lit while nothing is known.
+    expect(String(rings[1]?.props.alt)).toMatch(/83 %/)
+    for (const ring of rings) expect(String(ring.props.source).match(/<circle/g)?.length).toBe(1)
+    // No usage reported (here: no subscription): no limits row.
+    expect(await desktop.find({ type: 'Text', text: /^5 h / })).toBeUndefined()
     await desktop.unmount()
   })
 

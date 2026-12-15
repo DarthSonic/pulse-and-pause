@@ -9,7 +9,7 @@
 
 *Named `cache-weather-and-pause-resume` up to 0.12.7.*
 
-![pulse-and-pause, its icon a pulse line running into a pause sign: the pulse of every session in one band, and an orderly request to Claude to pause or shut down — tasks and runs, all sessions, context weather, usage limits, Pause / Resume, Shutdown, Standby or Hibernate, the prompt cache with keep-warm, Compact. In the desktop app the rows under the bar: 2 of 5 tasks done, Writing tests for 4 minutes, a test suite about 63 % through by its estimate, and a subagent at work for 2 minutes; below, the band in a terminal](docs/social-preview.png)
+![pulse-and-pause, its icon a pulse line running into a pause sign: the pulse of every session in one band, and an orderly request to Claude to pause or shut down — tasks and runs, all sessions, context and auto-compact, usage limits for 5 hours, the week and Fable, Pause / Resume, Shutdown, Standby or Hibernate, the prompt cache with keep-warm, Compact. The band in the desktop app: Compact highlighted; a green ring with cache 40 minutes left and hits 100 %, Keep cache warm checked, a red ring with context 89 % at auto-compact 95 %; the limits, each with its green ring: 5 h 9 % resets at 19:00, Week 51 %, Fable 23 %, both reset Saturday 21:00; then 2 of 5 tasks done, Writing tests for 4 minutes, a test suite about 63 % through by its estimate, and a subagent at work for 2 minutes. Below, the band in Windows Terminal, with its circles and its row of limits](docs/social-preview.png)
 
 > [!TIP]
 > **Free and open source.** If the band saves you time or cache, you can support its development:
@@ -20,7 +20,8 @@ A [Claude Code](https://code.claude.com) mod for stepping away. **Pause** has Cl
 state and wait, in this session or in all of them, until you press **Resume**. **Shutdown** pauses them the same way
 and then shuts the computer down, puts it to sleep or hibernates it. Around that, one slim band directly above the
 prompt shows how warm the prompt cache still is, with a **Keep-warm** checkbox that refreshes it shortly before it
-runs out, and how full the context is, with a **Compact** button and an overview of all sessions.
+runs out, how full the context is, with a **Compact** button, how much of the plan's limits is spent (the 5 hours,
+the week, in the desktop app also Fable's week), and an overview of all sessions.
 
 ## Examples
 
@@ -32,8 +33,8 @@ runs out, and how full the context is, with a **Compact** button and an overview
    `Cache 12 m`. Send your next message before it reaches “expired”, and the request reads the conversation from the
    cache instead of paying to write all of it again; the share after the slash (`Cache 12 m / 98 %`) shows how much
    came from the cache.
-3. **Compact when it suits you.** The weather turns ⛈️ as the context nears the auto-compact threshold (`Ctx 87 % /
-   97 %`). Press **Compact** between two tasks instead of letting an auto-compact cut into one; the band then logs
+3. **Compact when it suits you.** The context's gauge fills and turns red as the context nears the auto-compact
+   threshold (`Ctx 87 % / 97 %`). Press **Compact** between two tasks instead of letting an auto-compact cut into one; the band then logs
    the summary Claude carries on with.
 4. **Keep the cache warm through a long run or a break.** Claude waits for a build that takes 70 minutes, or you are
    in a meeting. **Keep-warm**, on by default, refreshes the cache shortly before it runs out, so the next request
@@ -48,30 +49,30 @@ any words (“let's stop here for today”): once paused, Claude tells the band,
 
 ## What the band shows
 
-![The band in a terminal: cache 59 minutes left, hit rate 100 %, Keep-warm checked, a sun at 6 % of a 97 % threshold, Compact, Sessions, Pause and Shutdown; below it the green cache bar over the band's width](docs/band-terminal.png)
+![The band in Windows Terminal: a full green circle with cache 59 minutes left and hits 99 %, Keep-warm checked, a green quarter circle with context 22 % of a 92 % threshold, then Compact, Sessions, Pause and Shutdown; in the second row the limits Claude Code itself reports: 5h 13 % resetting at 19:00 with a quarter circle, Wk 51 % resetting Saturday 21:00 with a half circle](docs/band-terminal.png)
 
-![The band in the Claude desktop app: the buttons Compact, Sessions, Pause and Shutdown in the first row; below them cache 55 minutes left, hits 100 %, Keep cache warm checked, a sun, context 28 % with auto-compact at 97 %; below it the green cache bar](docs/band-desktop.png)
+![The band in the Claude desktop app: the buttons Compact (highlighted, as the context nears auto-compact), Sessions, Pause and Shutdown in the first row; below them a green ring, nearly full, with cache 57 minutes left and hits 100 %, Keep cache warm checked, and a red ring with context 78 % and auto-compact at 92 %; in the third row the limits, each with its green ring: 5 h 9 % resets at 19:00, Week 51 %, Fable 23 %, both reset Saturday 21:00](docs/band-desktop.png)
 
 | Part | What it shows |
 | --- | --- |
+| **Gauges** (1.1.0) | A small gauge in front of each value: the cache, the context and each limit. In the desktop app, VS Code and on the phone a ring that fills clockwise from the top; in a terminal a circle in quarters, ○ ◔ ◑ ◕ ● (signs without emoji presentation, one column wide, measured so in Windows Terminal, unless a terminal draws East Asian ambiguous-width signs wide; Cascadia Mono and Cascadia Code carry all five, Consolas only ○ and ●, the rest from a fallback font). Each is coloured by its thresholds, the same everywhere; grey and empty while nothing is known yet. |
 | **Cache** | Minutes left of the prompt cache since the last response or keep-warm refresh; green, yellow from 60 % of the lifetime left, red from 20 %, “expired” at 0. Redrawn every minute. Then the hit rate: the share of the last response's input tokens that came from the cache (`Cache 42 min left · Hits 98 %` in the desktop app, `Cache 42 m / 98 %` in a terminal). |
 | **Keep-warm** | A checkbox, “☐ / ☑ Keep cache warm” in the desktop app, `[ ]` / `[✓] Keep-warm` in a terminal, checked by default: refreshes the cache shortly before it runs out (below). “(refreshed 2×)”, `↻2` in a terminal, counts the refreshes since the last request; why keep-warm waits, when it does, stands in the status row. |
-| **Weather** | ☀️ up to half the auto-compact threshold, 🌧️ up to 80 % of it, ⛈️ above. In a terminal ☼ (yellow), ≋ (light blue) and ↯ (red). |
-| **Context** | Context fill in percent and the auto-compact threshold (`Context 5 % · auto-compact at 97 %` in the desktop app, `Ctx 5 % / 97 %` in a terminal; “about 83 %”, `83 %*` in a terminal: the fallback, when the session reports none). |
-| **Compact** | Same as `/compact`; highlighted during ⛈️. In the desktop app, or while Claude is working, `/compact` is queued. Dimmed while it would do nothing, and a press then only says why: `Compact …` while the conversation compacts (the button's, a typed `/compact`, auto-compact), `Compact queued` until the queued `/compact` starts, `Compact ✓` after a compaction or `/clear` until a turn has run. |
+| **Context** | Context fill in percent and the auto-compact threshold (`Context 5 % · auto-compact at 97 %` in the desktop app, `Ctx 5 % / 97 %` in a terminal; “about 83 %”, `83 %*` in a terminal: the fallback, when the session reports none). Its gauge fills against the threshold: full at auto-compact, green up to half of it, yellow up to 80 % of it, red above (where the weather ☀️ 🌧️ ⛈️ turned before 1.1.0). |
+| **Compact** | Same as `/compact`; highlighted while the context's gauge is red. In the desktop app, or while Claude is working, `/compact` is queued. Dimmed while it would do nothing, and a press then only says why: `Compact …` while the conversation compacts (the button's, a typed `/compact`, auto-compact), `Compact queued` until the queued `/compact` starts, `Compact ✓` after a compaction or `/clear` until a turn has run. |
 | **Sessions** | Opens a pane with every session on the computer that runs the mod (below). |
 | **Pause / Resume** | Asks Claude to pause the session, and carries on (below). |
 | **Shutdown** | Pauses like **Pause**, the other sessions with it, then shuts the computer down after a 5-minute countdown (below). Dimmed where the computer cannot be shut down unattended; a press says what is missing. |
-| **Version** | For ten seconds after the band loaded, dim at the top right (`v1.0.1`): in a new session, one resumed (after the app restarted, too), after `/clear`, when the mod was read anew and on switching to the session in the desktop app (it joins the session anew); not after a compaction. |
-| **Cache bar** | A line of its own below the band, over its width, coloured as the cache time: in a terminal a line in the middle of the row, in the desktop app a bar a few pixels high. |
-| **Status row** | Under the bar, one row per message and only while there is one, the most pressing first: the shutdown's countdown, the pause being prepared and the tasks still running, how long the session has been paused (`Paused for 12 min`), a usage window from 80 % on (`5-hour limit 84 % · resets at 15:00`, red from 95 %), about how many turns are left until auto-compact from ten on (`Auto-compact in about 6 turns`, yellow from three; from the median growth of the last five turns, once there are three, and only where the session reports its own threshold), for ten minutes after each compaction of the main conversation, auto-compact included, the context's count before and after (`Auto-compact: 367,412 → 41,230 tokens (−89 %) · 2 so far in this session`, the count from the second on; it lasts with the conversation, so a resume brings it back, and `/clear` starts it over; `Compact done` (`Auto-compact done`) where a count is not known), why keep-warm waits, the shutdown check a press waits for. |
+| **Version** | For ten seconds after the band loaded, dim at the top right (`v1.1.0`): in a new session, one resumed (after the app restarted, too), after `/clear`, when the mod was read anew and on switching to the session in the desktop app (it joins the session anew); not after a compaction. |
+| **Limits** (1.1.0) | A row of its own under the readings, with the plan's usage windows and when they start over: `5 h 67 % · resets at 14:00  Week 50 %  Fable 23 % · both reset Sat 21:00` (in a terminal `5h 67 % →14:00  Wk 50 %  Fable 23 % →Sat 21:00`). Windows that start over at the same minute name it once, after the last of them. Green, yellow from 80 %, red from 95 %; the words keep the default colour until yellow. In the desktop app the figures come from the app itself, the 5 hours, the week and each model's week (below); elsewhere from Claude Code's own readings, the 5 hours and the week. Option `usageLimits`: `always`, `warn` (only from 80 % on) or `off`. No subscription, no row. |
+| **Status row** | Under the limits, one row per message and only while there is one, the most pressing first: the shutdown's countdown, the pause being prepared and the tasks still running, how long the session has been paused (`Paused for 12 min`), about how many turns are left until auto-compact from ten on (`Auto-compact in about 6 turns`, yellow from three; from the median growth of the last five turns, once there are three, and only where the session reports its own threshold), for ten minutes after each compaction of the main conversation, auto-compact included, the context's count before and after (`Auto-compact: 367,412 → 41,230 tokens (−89 %) · 2 so far in this session`, the count from the second on; it lasts with the conversation, so a resume brings it back, and `/clear` starts it over; `Compact done` (`Auto-compact done`) where a count is not known), why keep-warm waits, the shutdown check a press waits for. |
 
 **Collapsed band** (Claude Code 2.1.330 on, ctrl+x ctrl+a or `[-]`): nothing of it is on screen, so meanwhile the
 status line says what must not go unseen: a shutdown counting down, waited for or planned (“Shutdown in 42 s · expand
 the band to cancel”), or the pause (“Paused for 12 min · expand the band to resume”). Expanded, the line goes.
 
 **Task rows** (option `taskProgress`): while Claude works through a task list (its task tools, or the desktop app's
-plan), a row under the bar shows how many tasks are done, the one at work and since when (`▰▰▱▱▱ 2/5 done · Writing
+plan), a row in the band shows how many tasks are done, the one at work and since when (`▰▰▱▱▱ 2/5 done · Writing
 tests · for 4 min`), and `5/5 done` for ten seconds once all are; it follows the list as Claude keeps it. Apart from it,
 the runs in flight have a row each, up to three, in the order the mod saw them start, and one more row counts the rest
 (`+2 more runs`): the background runs, a foreground command once it has run ten seconds, and from 1.0.0 each subagent
@@ -102,12 +103,12 @@ In the desktop app each button is a one-colour icon with its word: ⇲ Compact, 
 ⏻ Shutdown (⏾ Sleep, ❄ Hibernate), ✕ Cancel, in a row of their own over the readings. A terminal shows the words
 alone, in the readings' row.
 
-Shortly before the cache runs out, its time and bar turn red; once it has expired, the hit rate and the context are
-hidden until the next response: they describe a request that no longer reads from the cache.
+Shortly before the cache runs out, its time and gauge turn red; once it has expired, the hit rate and the context
+(with its gauge) are hidden until the next response: they describe a request that no longer reads from the cache.
 
-![The band shortly before the cache runs out, Keep cache warm unchecked: “Cache 4 min left” in red, the cache bar nearly empty and red](docs/band-expiring.png)
+![The band shortly before the cache runs out, Keep cache warm unchecked: “Cache 5 min left” in red beside a nearly empty red ring; context 11 % at a threshold of 97 % beside a green ring; below, the limits: 5 h 12 % resets at 19:00, Week 52 %, Fable 23 %, both reset Saturday 21:00](docs/band-expiring.png)
 
-![The band with the cache expired: “Cache expired” in red, the hit rate and the context hidden, the cache bar empty](docs/band-expired.png)
+![The band with the cache expired, Keep cache warm unchecked: “Cache expired” in red beside an empty ring, the hit rate and the context hidden with its ring; below, the limits: 5 h 11 % resets at 19:00, Week 52 %, Fable 23 %, both reset Saturday 21:00](docs/band-expired.png)
 
 A terminal gets narrow signs instead of emoji: terminals count an emoji's width in their own way (some one column,
 Claude Code two), and the band would keep leftovers of an earlier frame. The desktop app draws the emoji.
@@ -124,7 +125,7 @@ included, the status row says so for ten minutes (1.0.0).
 | pause being prepared | `Resume`; status row `⏳ Preparing the pause … · 2 tasks still running` (`❚❚` in a terminal) | Claude lets running work finish, asks about long tasks and saves the state. **Resume**, or typing “continue”, calls the request off. |
 | paused | `Resume`; status row `Paused for 12 min` | Claude waits. A press sends “continue”, exactly as if you had typed it. |
 
-![The band while paused, in the desktop app: Resume (highlighted) between Sessions and Shutdown; under the cache bar the status row “Paused for 7 min”](docs/band-paused.png)
+![The band while paused, in the desktop app: Resume (highlighted) between Sessions and Shutdown, Compact highlighted too; “Cache expired” in red beside an empty ring, Keep cache warm unchecked; the limits: 5 h 11 % resets at 19:00, Week 52 %, Fable 23 %, both reset Saturday 21:00; under them the status row “Paused for 12 h 42 min”](docs/band-paused.png)
 
 You can also type: a message that is only “pause” (or “pausieren”) pauses; one that starts with “continue” or
 “resume” (or “weitermachen”) carries on. Both languages are understood whatever the mod's language is.
@@ -269,10 +270,10 @@ its kind after, and for the overview its context against its threshold, when its
 
 **The overview.** The **Sessions** button (⧉ in the desktop app) opens a pane with each of them, this session first:
 its state (working for 12 min, paused for 3 min, idle, waiting for an approval), `Ctx 42 % / 97 %`, the cache time
-left, keep-warm, the model and the runs in the background; above them the usage windows of a subscription. It only
-shows; pausing and shutting down across sessions go through the band, as below.
+left, keep-warm, the model and the runs in the background; above them the usage windows of a subscription, all of
+them whatever the option `usageLimits` says (in the desktop app with each model's week). It only shows; pausing and shutting down across sessions go through the band, as below.
 
-![The sessions overview in the desktop app: on top the usage windows (5-hour limit 11 %, 7-day limit 24 %, each with the time it resets); then four sessions: this one and another idle, one waiting for an approval or answer with runs in the background, one paused for 104 hours; each with its context against its threshold, its cache (time left or expired) and keep-warm, the three not paused also with the model](docs/sessions-pane.png)
+![The sessions overview in the desktop app: on top the usage windows (5-hour limit 11 %, weekly limit 52 %, Fable weekly limit 23 %, each with the time it resets); then ten sessions: this one working for 1 minute, five idle (two with the cache expired, one with runs in the background), four paused for 12 hours 40 minutes; each with its context against its threshold, its cache (time left or expired) and keep-warm, those with a warm cache also with the model](docs/sessions-pane.png)
 
 - **Pause** stays with its own session unless you say otherwise. Where other sessions have work running, the pause
   request lists them, and Claude asks once, in the same question as about its own long tasks: this session only, or
@@ -342,11 +343,11 @@ read costs a tenth of it or less. With **Keep-warm** checked the mod refreshes t
   the model switch”). Where a switch forfeits a cache that
   was still warm, a line says what writing it again costs: the tokens and Claude Code's own estimate (“Model switched
   to claude-sonnet-5-5: … writes 180,000 tokens to the cache again, ≈ $0.72 (list price)”).
-- **When the usage runs short:** once a usage window Claude Code reports stands at 90 % or more (the 5-hour or 7-day
-  window of a subscription, or a gateway's spend limit), keep-warm refreshes nothing (“Keep-warm: stopped, usage at
-  92 %”), so it does not spend the last of it, and goes on by itself once the window starts over. The status row shows
-  each window from 80 % on, with the time it resets where Claude Code gives one; a session that reports no window,
-  such as one on an API key, shows none.
+- **When the usage runs short:** once a usage window stands at 90 % or more (the 5-hour or weekly window of a
+  subscription, or a gateway's spend limit), keep-warm refreshes nothing (“Keep-warm: stopped, usage at 92 %”), so it
+  does not spend the last of it, and goes on by itself once the window starts over. A model's week (1.1.0, in the
+  desktop app: Fable's) counts only where the session runs that model. The limits row shows each window with the
+  time it resets where one is known; a session that reports no window, such as one on an API key, shows none.
 - **Only answered requests count:** one that failed read nothing from the cache and starts nothing over.
 - **On by default, then your switch alone:** a new session starts with keep-warm checked (with the option `keepWarm`
   set to `off`, unchecked). The mod never checks or unchecks it; your choice holds for this session: a restart or a
@@ -393,6 +394,7 @@ A mod installed at the user scope from a terminal also loads in the Claude deskt
 | `keepWarmHours` | `8` | How long keep-warm goes on with the 1-hour cache in a session nobody works in: 1 to 18 hours. Up to 18 a refresh costs less than building the cache again (a tenth of the input price or less, on Opus 5.5 a twentieth, against twice); about 16 keeps it warm overnight. The 5-minute cache keeps 45 minutes. |
 | `notifications` | `on` | A notification as the shutdown countdown starts; `off` sends none. |
 | `taskProgress` | `on` | The task rows: Claude's task list or plan, and the runs in flight; `off` shows neither and reads no task list or plan; the background runs the Stop hook reports are still read, for the pause and the other sessions. |
+| `usageLimits` | `always` | The limits row (1.1.0): `always` every window, `warn` only those from 80 % on, `off` none. The mod reads the windows either way: keep-warm stops at 90 %, and the sessions overview lists them all. |
 | `shutdownMode` | `shutdown` | What the shutdown button does: `shutdown`, `sleep` (standby) or `hibernate`; the button is named after it. |
 
 Set them with `/plugin configure pulse-and-pause@darthsonic`, or in `~/.claude/settings.json`:
@@ -423,6 +425,12 @@ together with it in either order.
 - **Hit rate and time of the last response:** from every model request of the main conversation; in a resumed session,
   until its first request, from the session start's report of how long ago the last response was.
 - **Context and threshold:** `$.session.usage()`; the threshold from the local estimate (no API request).
+- **Usage limits (1.1.0):** in the desktop app from the app's own MCP server, `ccd_session_mgmt`, tool `get_usage`:
+  the figures of the app's usage card, the 5 hours, the week and each model's week with when each starts over. Asked
+  at the session's start, every five minutes, when a reading of Claude Code's moves a whole point, and once a window
+  has started over: other sessions, claude.ai and the phone spend the same limits. Where that server is absent (Claude
+  Code in a terminal) or has not answered for eleven minutes, Claude Code's own readings stand, the 5 hours and the
+  week as the last response reported them.
 
 ## What the mod does on your machine
 
@@ -430,8 +438,9 @@ An independent catalogue, [awesome-claude-code-mods](https://mods.aidojo.si/mods
 [![reach](https://raw.githubusercontent.com/karanb192/awesome-claude-code-mods/main/badges/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume-reach.svg)](https://mods.aidojo.si/mods/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume/)
 [![validates](https://raw.githubusercontent.com/karanb192/awesome-claude-code-mods/main/badges/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume-validates.svg)](https://mods.aidojo.si/mods/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume/)
 
-pulse-and-pause makes no network requests of its own but for keep-warm's refreshes, and starts programs only for
-the shutdown button (below). What it hands Claude enters the conversation like anything else you send:
+pulse-and-pause makes no network requests of its own but for keep-warm's refreshes, asks the desktop app's own MCP
+server for the usage limits (below, under Environment and settings), and starts programs only for the shutdown
+button (below). What it hands Claude enters the conversation like anything else you send:
 
 | What | When | Exactly |
 | --- | --- | --- |
@@ -507,11 +516,16 @@ countdown starts. The mod starts no program for it; the option `notifications` t
 
 **Environment and settings.** It reads `USERPROFILE` / `HOME` (where the home folder is), `LC_ALL` / `LC_MESSAGES` /
 `LANG` (the language), `OS` (whether it runs on Windows) and `SystemRoot` (where Windows' own programs are). It reads no Claude Code settings and no credentials; the
-usage windows come from Claude Code itself, as its status line shows them, and no request of the mod's asks for them.
+usage windows come from Claude Code itself, as its status line shows them, and in the desktop app from the app's own
+MCP server (1.1.0): every five minutes, and on the occasions under “Where the values come from”, the mod calls its
+tool `get_usage` with no arguments (`$.mcp.connect('ccd_session_mgmt')`, then `$.mcp.call`). That tool only reads;
+the mod keeps of its answer the windows' names, shares and reset times, in the session's state, and sends none of it
+anywhere. No request of the mod's own asks the API for them.
 
 **Hooks.** `session.start` reads the language, takes the pause, keep-warm and the cache lifetime last seen from the
 state file, starts the band's timers and the sign of life, registers the mod's three tools, notes the version it runs
-(`$.store.set` and the state file), runs the checks above, measures the context and reads the transcript.
+(`$.store.set` and the state file), runs the checks above, measures the context, asks the desktop app for the usage
+limits (1.1.0) and reads the transcript.
 `classic.SessionStart`, which comes again at every new start of the session (resume, `/compact`, `/clear`), takes the
 transcript path, the session's id and title and the time since the last response, takes this session's pause and
 keep-warm from the state file, starts the timers, registers the tools, runs the checks and, ten seconds on, drops what

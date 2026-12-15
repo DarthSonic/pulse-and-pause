@@ -2,6 +2,29 @@
 
 Versions from 0.9.0 on carry a git tag `v<version>`; earlier versions have none.
 
+## 1.1.0 — 2026-12-15
+
+- **The plan's limits in a row of their own:** the 5 hours, the week and, in the desktop app, each model's week
+  (`5 h 67 % · resets at 14:00  Week 50 %  Fable 23 % · both reset Sat 21:00`). Windows that start over at the same
+  minute name it once, after the last of them. The desktop app's own usage card left the chat in a recent version;
+  the mod reads the same figures from the app's own MCP server (`ccd_session_mgmt`, tool `get_usage`): at the start,
+  every five minutes, when a reading of Claude Code's moves a whole point, and once a window has started over. It
+  only reads, and asks nothing of the API. Claude Code in a terminal has no such server: there the mod shows the
+  5 hours and the week, as Claude Code reports them with each response.
+- **Option `usageLimits`:** `always` (the default), `warn` (only windows from 80 % on, as the status row did before)
+  or `off`. Before 1.1.0 a window showed in the status row from 80 % on only; that row no longer carries it.
+- **A small gauge beside each value**, in place of the cache bar over the band's width, which told of the cache
+  alone: the cache's time left, the context on its way to auto-compact and each limit. In the desktop app, VS Code
+  and on the phone a ring that fills clockwise; in a terminal a circle in quarters (○ ◔ ◑ ◕ ●). Each is coloured by
+  its thresholds, the same everywhere: the cache as its time (yellow from 60 %, red from 20 % left), the context as
+  the weather turned (yellow past half the threshold, red past 80 % of it), a limit yellow from 80 %, red from 95 %.
+  The context's gauge takes the weather's place (☀️ 🌧️ ⛈️, in a terminal ☼ ≋ ↯); with the cache expired it goes
+  with the context's words.
+- **Keep-warm and a model's week:** keep-warm stops at 90 % of a window as before, and of a model's week (Fable's)
+  only where the session runs that model.
+- The sessions overview lists the model's week too, and names the windows `5-hour limit`, `weekly limit` and
+  `Fable weekly limit`.
+
 ## 1.0.1 — 2026-12-15
 
 - **The band names its version** for ten seconds after it loaded, dim at the top right (`v1.0.1`): in a new
