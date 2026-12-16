@@ -434,9 +434,9 @@ together with it in either order.
 
 ## What the mod does on your machine
 
-An independent catalogue, [awesome-claude-code-mods](https://mods.aidojo.si/mods/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume/), scans the mod and records what it can reach:
-[![reach](https://raw.githubusercontent.com/karanb192/awesome-claude-code-mods/main/badges/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume-reach.svg)](https://mods.aidojo.si/mods/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume/)
-[![validates](https://raw.githubusercontent.com/karanb192/awesome-claude-code-mods/main/badges/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume-validates.svg)](https://mods.aidojo.si/mods/DarthSonic--cache-weather-and-pause-resume--cache-weather-and-pause-resume/)
+An independent catalogue, [awesome-claude-code-mods](https://mods.aidojo.si/mods/DarthSonic--pulse-and-pause--pulse-and-pause/), scans the mod and records what it can reach:
+[![reach](https://raw.githubusercontent.com/karanb192/awesome-claude-code-mods/main/badges/DarthSonic--pulse-and-pause--pulse-and-pause-reach.svg)](https://mods.aidojo.si/mods/DarthSonic--pulse-and-pause--pulse-and-pause/)
+[![validates](https://raw.githubusercontent.com/karanb192/awesome-claude-code-mods/main/badges/DarthSonic--pulse-and-pause--pulse-and-pause-validates.svg)](https://mods.aidojo.si/mods/DarthSonic--pulse-and-pause--pulse-and-pause/)
 
 pulse-and-pause makes no network requests of its own but for keep-warm's refreshes, asks the desktop app's own MCP
 server for the usage limits (below, under Environment and settings), and starts programs only for the shutdown
