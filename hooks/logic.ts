@@ -404,6 +404,25 @@ export function appUsageOf(text: string): UsageReading[] | null {
 }
 
 /**
+ * Whether the desktop app started the session for one of its scheduled tasks (1.2.0), from the text its MCP server
+ * answers `get_session` for `self` with (read 2026-12-17: the session's record, `sessionId` and, in a run of a task,
+ * `scheduledTaskId`). True for a record with a task, false for one without; null where the text is no such record:
+ * then the mod asks again, and meanwhile the option `keepWarm` decides.
+ */
+export function scheduledTaskOf(text: string): boolean | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (parsed === null || typeof parsed !== 'object') return null
+  const record = parsed as { sessionId?: unknown; scheduledTaskId?: unknown }
+  if (typeof record.sessionId !== 'string') return null
+  return typeof record.scheduledTaskId === 'string' && record.scheduledTaskId.trim() !== ''
+}
+
+/**
  * The minute a window starts over, or null: the same reset compares equal from either source. The app's server
  * names it with milliseconds that change from one answer to the next (`.669Z`, then `.113Z`), Claude Code with none
  * (`.000Z`), measured 2026-12-15.

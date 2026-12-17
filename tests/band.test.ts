@@ -3,6 +3,7 @@ import type { On } from 'claude-code'
 
 import {
   appUsageOf,
+  scheduledTaskOf,
   cacheReadRatio,
   cacheTone,
   contextShare,
@@ -218,6 +219,22 @@ describe('the usage windows', () => {
     expect(appUsageOf('not json')).toBeNull()
     expect(appUsageOf('null')).toBeNull()
     expect(appUsageOf(JSON.stringify({ plan: { status: 'ok', windows: [{ label: 'x' }, null, { percentUsed: 3 }] } }))).toEqual([])
+  })
+
+  // What the desktop app's server answered get_session with on 2026-12-17, cut to a few fields: a run of a scheduled
+  // task, and an ordinary session (1.2.0).
+  test('get_session tells a run of a scheduled task from an ordinary session; anything else tells nothing', async () => {
+    const run = { sessionId: 'local_1111', title: 'Morning research', isRemote: false, scheduledTaskId: 'morning-research', effort: 'xhigh' }
+    const ordinary = { sessionId: 'local_2222', title: 'Fix the tests', isRemote: false, effort: 'xhigh', permissionMode: 'auto' }
+    expect(scheduledTaskOf(JSON.stringify(run))).toBe(true)
+    expect(scheduledTaskOf(JSON.stringify(ordinary))).toBe(false)
+    expect(scheduledTaskOf(JSON.stringify({ ...ordinary, scheduledTaskId: ' ' }))).toBe(false)
+    expect(scheduledTaskOf(JSON.stringify({ ...ordinary, scheduledTaskId: null }))).toBe(false)
+    // No session record: an error's words, another tool's answer, no JSON.
+    expect(scheduledTaskOf(JSON.stringify({ error: 'unknown session' }))).toBeNull()
+    expect(scheduledTaskOf(APP_ANSWER)).toBeNull()
+    expect(scheduledTaskOf('Session not found')).toBeNull()
+    expect(scheduledTaskOf('null')).toBeNull()
   })
 
   test('all of them by default, the five hours first; warn from 80 % on; off none; the colours by threshold', async () => {

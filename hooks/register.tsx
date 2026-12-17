@@ -47,6 +47,7 @@ import {
   remainingMinutes,
   RING_SIZE,
   appUsageOf,
+  scheduledTaskOf,
   contextShare,
   contextTone,
   gaugeSign,
@@ -154,7 +155,7 @@ import {
 } from './shutdown'
 
 // Written at every load: which code a session runs, read off the state file on disk.
-const CODE_VERSION = '1.1.1'
+const CODE_VERSION = '1.2.0'
 
 const lastResponseAt = atom({ plugin: 'pulse-and-pause', key: 'lastResponseAt' } as const, null)
 const ttl = atom({ plugin: 'pulse-and-pause', key: 'ttl' } as const, null)
@@ -1169,6 +1170,11 @@ const WAITING_NOTICES = new Set(['permission_prompt', 'elicitation_dialog', 'eli
 
 // The module's own: a reload starts them over, and its timers go with the old module.
 let keepWarmByDefault = true
+// A run of one of the desktop app's scheduled tasks (1.2.0): it starts with keep-warm unchecked, whatever the option
+// says (the person, 2026-12-17: nobody comes back to such a run, so a refresh buys nothing). Asked once per module;
+// the module lives as long as the session's process, which a /clear keeps.
+let isScheduledRun = false
+let scheduledCheckStarted = false
 // Counts the presses of the switch: a restore still waiting for the file gives way to one (1.0.1).
 let keepWarmPresses = 0
 // How long keep-warm goes on for the hour's cache in a session nobody works in (option `keepWarmHours`, 0.10.0).
@@ -1427,8 +1433,57 @@ async function keepWarmTick($: EngineInterface): Promise<void> {
   }
 }
 
+// How a session starts where the person has not switched it: as the option `keepWarm` says, on unless set to off, and
+// off in a run of a scheduled task (1.2.0).
+function startsWarm(): boolean {
+  return keepWarmByDefault && !isScheduledRun
+}
+
+// How often, and how far apart, the start asks the app whether a scheduled task started the session (1.2.0): for a
+// minute, as long as no answer comes. The earliest refresh is a minute before the cache lapses, minutes later.
+const SCHEDULED_TRIES = 12
+const SCHEDULED_RETRY_MS = 5_000
+
+function startScheduledCheck($: EngineInterface): void {
+  if (scheduledCheckStarted) return
+  scheduledCheckStarted = true
+  void checkScheduledRun($, SCHEDULED_TRIES).catch(() => undefined)
+}
+
+// Whether the desktop app started this session for one of its scheduled tasks: its own MCP server tells it
+// (`get_session` for `self`, field `scheduledTaskId`), and the tool only reads. No answer (Claude Code in a terminal has
+// no such server, or it is not there yet) is asked again; an error or a session without a task leaves the option to
+// decide, as before 1.2.0. In a run of a task the box goes unchecked, unless the person switched it for this session.
+async function checkScheduledRun($: EngineInterface, triesLeft: number): Promise<void> {
+  const presses = keepWarmPresses
+  let answer: boolean | null = null
+  try {
+    const connected = await $.mcp.connect(APP_SERVER)
+    if (connected.isConnected) {
+      const result = await $.mcp.call(connected.server, 'get_session', { session_id: 'self' })
+      const text = result.isError ? '' : result.content.map(block => (block.type === 'text' ? (block.text ?? '') : '')).join('')
+      answer = text === '' ? null : scheduledTaskOf(text)
+    }
+  } catch {
+    // No such server here, or it failed: asked again below.
+  }
+  if (answer === null) {
+    if (triesLeft > 1) {
+      $.clock.after(SCHEDULED_RETRY_MS, () => {
+        void checkScheduledRun($, triesLeft - 1).catch(() => undefined)
+      })
+    }
+    return
+  }
+  if (!answer) return
+  isScheduledRun = true
+  const id = await currentSessionId($)
+  if (id !== null) await restoreKeepWarm($, id, RESTORE_TRIES, presses)
+  else if (presses === keepWarmPresses) await update($, keepWarm, () => startsWarm())
+}
+
 // The person's switch, for this session alone: kept under its id, so a restart or a resume keeps it; a new session
-// (`/clear` too) starts as the option `keepWarm` says, on unless set to off.
+// (`/clear` too) starts as the option `keepWarm` says, on unless set to off, and off in a run of a scheduled task.
 async function setKeepWarm($: EngineInterface, value: boolean): Promise<void> {
   keepWarmPresses += 1
   await update($, keepWarm, () => value)
@@ -1454,7 +1509,7 @@ async function restoreKeepWarm(
   const persisted = await readPersistedOrNull($)
   if (presses !== keepWarmPresses || (await read($, sessionId)) !== id) return
   if (persisted === null) {
-    await update($, keepWarm, () => keepWarmByDefault)
+    await update($, keepWarm, () => startsWarm())
     if (triesLeft > 0) {
       $.clock.after(RESTORE_RETRY_MS, () => {
         void restoreKeepWarm($, id, triesLeft - 1, presses).catch(() => undefined)
@@ -1467,7 +1522,7 @@ async function restoreKeepWarm(
       ? false
       : persisted.keepWarmSessions?.[id] !== undefined
         ? true
-        : keepWarmByDefault
+        : startsWarm()
   await update($, keepWarm, () => isOn)
 }
 
@@ -2673,6 +2728,7 @@ async function noteSessionStart($: EngineInterface, askAbove: number, startInput
   await update($, sessionId, () => startInput.session_id)
   await restorePause($, startInput.session_id)
   await restoreKeepWarm($, startInput.session_id)
+  startScheduledCheck($)
   if (startInput.source !== 'compact') await showVersion($)
   void checkShutdown($).catch(() => undefined)
   // A resumed session says how long ago its last response was: the countdown needs no transcript for it.
@@ -2703,6 +2759,8 @@ async function noteSessionStart($: EngineInterface, askAbove: number, startInput
 export const register: Register = (on, options) => {
   const askAbove = askAboveMinutes(options)
   keepWarmByDefault = options.keepWarm !== 'off'
+  isScheduledRun = false
+  scheduledCheckStarted = false
   keepWarmHours = keepWarmHoursOf(options.keepWarmHours)
   isNotifying = options.notifications !== 'off'
   isShowingTasks = options.taskProgress !== 'off'
@@ -2755,8 +2813,9 @@ export const register: Register = (on, options) => {
       await restorePause($, id)
       await restoreKeepWarm($, id)
     } else {
-      await update($, keepWarm, () => keepWarmByDefault)
+      await update($, keepWarm, () => startsWarm())
     }
+    startScheduledCheck($)
     await showVersion($)
     startTicker($)
     startKeepWarm($)

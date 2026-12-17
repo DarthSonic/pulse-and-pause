@@ -2302,12 +2302,16 @@ describe('keep-warm', () => {
         ],
       },
     })
-  function app(on: On, answer: () => string): string[] {
+  // The app's server: get_usage answers `answer`, get_session (1.2.0) the session's record, by default an ordinary one.
+  const ORDINARY = JSON.stringify({ sessionId: 'local_k1', isRemote: false })
+  const SCHEDULED = JSON.stringify({ sessionId: 'local_k1', isRemote: false, scheduledTaskId: 'morning-research' })
+  function app(on: On, answer: () => string, session: () => string = () => ORDINARY): string[] {
     const calls: string[] = []
     on('mcp.connect', ($, e) => ({ value: { isConnected: true, server: e.server } }))
     on('mcp.call', ($, e) => {
       calls.push(`${e.server}/${e.tool}`)
-      return { value: { content: [{ type: 'text', text: answer() }], isError: false } }
+      const text = e.tool === 'get_session' ? session() : answer()
+      return { value: { content: [{ type: 'text', text }], isError: false } }
     })
     return calls
   }
@@ -2323,9 +2327,10 @@ describe('keep-warm', () => {
     on('session.measure', ($, e) => ({ changed: e.changed }))
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
     await resumed($, 2 * MIN, '1h')
-    // Asked every five minutes.
+    // Asked every five minutes; at the start only whether a scheduled task started the session (1.2.0).
+    expect(calls).toEqual(['ccd_session_mgmt/get_session'])
     await clock.advance(5 * MIN)
-    expect(calls[0]).toBe('ccd_session_mgmt/get_usage')
+    expect(calls[1]).toBe('ccd_session_mgmt/get_usage')
     expect(await ui.find({ type: 'Text', text: /^5 h 67 % · neu / })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^Woche 50 %$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^Fable 23 % · beide neu \S+ \d\d:\d\d$/ })).toBeDefined()
@@ -2376,7 +2381,134 @@ describe('keep-warm', () => {
     })
   }
 
-  test('the option keepWarmHours sets how long the hour cache is kept warm in a quiet session', { options: { language: 'de', keepWarmHours: 1 }, timeoutMs: 30_000 }, async ($, on) => {
+  // A run of one of the desktop app's scheduled tasks (1.2.0, the person: nobody comes back to it, a refresh buys
+  // nothing) starts unchecked; the box stays the person's.
+  const label = async (ui: { find(query: { key: string }): Promise<{ props: { label?: unknown } } | undefined> }) =>
+    (await ui.find({ key: 'keep-warm' }))?.props.label
+
+  test('a run of a scheduled task starts with keep-warm unchecked; a press holds through a restart, /clear starts unchecked again', DE, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: START })
+    const files = disk(on)
+    engine(on)
+    const asked = forks(on)
+    const calls = app(on, () => appAnswer(23), () => SCHEDULED)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await $.classic.SessionStart({ source: 'startup', session_id: 'p1' })
+    await clock.advance(1_000)
+    expect(calls).toContain('ccd_session_mgmt/get_session')
+    expect(await label(ui)).toBe('☐ Warm halten')
+    // Nothing of it goes on disk: that is for the person's presses.
+    expect(JSON.parse(files[STATE] ?? '{}').keepWarmOffSessions ?? {}).toEqual({})
+    await ui.press({ key: 'keep-warm' })
+    expect(await label(ui)).toBe('☑ Warm halten')
+    await $.classic.SessionStart({ source: 'resume', session_id: 'p1' })
+    await clock.advance(1_000)
+    expect(await label(ui)).toBe('☑ Warm halten')
+    await $.classic.SessionStart({ source: 'clear', session_id: 'p2' })
+    await clock.advance(1_000)
+    expect(await label(ui)).toBe('☐ Warm halten')
+    // Asked once: the answer holds for the module, which a /clear keeps.
+    expect(calls.filter(call => call.endsWith('/get_session')).length).toBe(1)
+    expect(asked.prompts.length).toBe(0)
+    await ui.unmount()
+  })
+
+  test('an ordinary session in the desktop app starts with keep-warm checked, as the option says', DE, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: START })
+    disk(on)
+    engine(on)
+    app(on, () => appAnswer(23))
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await $.classic.SessionStart({ source: 'startup', session_id: 'o1' })
+    await clock.advance(1_000)
+    expect(await label(ui)).toBe('☑ Warm halten')
+    await ui.unmount()
+  })
+
+  test('with the option off a run of a scheduled task starts unchecked too', DE_COLD, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: START })
+    disk(on)
+    engine(on)
+    app(on, () => appAnswer(23), () => SCHEDULED)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await $.classic.SessionStart({ source: 'startup', session_id: 'c1' })
+    await clock.advance(1_000)
+    expect(await label(ui)).toBe('☐ Warm halten')
+    await ui.unmount()
+  })
+
+  // The app's server not there yet at the start, then a run's record (1.2.0).
+  function lateApp(on: On): { up(): void } {
+    let isUp = false
+    on('mcp.connect', ($, e) =>
+      isUp
+        ? { value: { isConnected: true as const, server: e.server } }
+        : { value: { isConnected: false as const, reason: 'unlisted' as const, message: 'not yet' } },
+    )
+    on('mcp.call', () => ({ value: { content: [{ type: 'text', text: SCHEDULED }], isError: false } }))
+    return {
+      up: () => {
+        isUp = true
+      },
+    }
+  }
+
+  test('an answer that comes only later still unchecks the run', DE, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: START })
+    disk(on)
+    engine(on)
+    const server = lateApp(on)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await $.classic.SessionStart({ source: 'startup', session_id: 'l1' })
+    await clock.advance(1_000)
+    expect(await label(ui)).toBe('☑ Warm halten')
+    server.up()
+    await clock.advance(10_000)
+    expect(await label(ui)).toBe('☐ Warm halten')
+    await ui.unmount()
+  })
+
+  test('a press before the late answer is the person’s, and stands', DE, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: START })
+    disk(on)
+    engine(on)
+    const server = lateApp(on)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await $.classic.SessionStart({ source: 'startup', session_id: 'l2' })
+    await clock.advance(1_000)
+    // Unchecked and checked again: the person's choice for this session, on disk.
+    await ui.press({ key: 'keep-warm' })
+    await ui.press({ key: 'keep-warm' })
+    server.up()
+    await clock.advance(10_000)
+    expect(await label(ui)).toBe('☑ Warm halten')
+    await ui.unmount()
+  })
+
+  test('with no such server (a terminal) keep-warm stays as the option says, and the asking ends after a minute', DE, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: START })
+    disk(on)
+    engine(on)
+    let connects = 0
+    on('mcp.connect', () => {
+      connects += 1
+      return { value: { isConnected: false as const, reason: 'unlisted' as const, message: 'no such server' } }
+    })
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    await $.classic.SessionStart({ source: 'startup', session_id: 't1' })
+    await clock.advance(2 * MIN)
+    expect(await label(ui)).toBe('[✓] Keep-warm')
+    expect(connects).toBe(12)
+    await ui.unmount()
+  })
+
+  test('the option keepWarmHours sets how long the hour cache is kept warm in a quiet session',{ options: { language: 'de', keepWarmHours: 1 }, timeoutMs: 30_000 }, async ($, on) => {
     mock.store(on)
     const clock = mock.clock(on, { now: START })
     disk(on, { [STATE]: JSON.stringify({ keepWarmSessions: { k1: 1 } }) })

@@ -2,6 +2,15 @@
 
 Versions from 0.9.0 on carry a git tag `v<version>`; earlier versions have none.
 
+## 1.2.0 — 2026-12-17
+
+- **Keep-warm starts off in scheduled tasks:** a session that one of the desktop app's scheduled tasks started begins
+  with the box unchecked, whatever the option `keepWarm` says. Nobody comes back to such a run, so a refresh would
+  buy nothing. The mod asks the app's own MCP server at the session's start (`ccd_session_mgmt`, tool `get_session`
+  for `self`, which only reads); its record of the session names the task. Until it answers, and in a terminal,
+  which has no such server, the option decides as before. A press switches the box there as anywhere, and holds for
+  that session. `/loop`, `CronCreate` and `claude -p` runs are not told apart.
+
 ## 1.1.1 — 2026-12-15
 
 - **A shorter switch, so the readings fit in one row:** in the desktop app the checkbox reads “Keep warm” (German

@@ -59,7 +59,7 @@ und die zeigt **Weiter**.
 | --- | --- |
 | **Anzeigen** (1.1.0) | Vor jedem Wert eine kleine Anzeige: Cache, Kontext und jedes Limit. In der Desktop-App, in VS Code und auf dem Handy ein Ring, der sich von oben im Uhrzeigersinn füllt; im Terminal ein Kreis in Vierteln, ○ ◔ ◑ ◕ ● (Zeichen ohne Emoji-Darstellung, eine Spalte breit, so gemessen in Windows Terminal, außer ein Terminal zeichnet ostasiatische Zeichen „mehrdeutiger Breite“ breit; Cascadia Mono und Cascadia Code haben alle fünf, Consolas nur ○ und ●, den Rest aus einer Ersatzschrift). Jede ist nach ihren Grenzen gefärbt, überall gleich; grau und leer, solange noch nichts bekannt ist. |
 | **Cache** | Restzeit des Prompt-Caches in Minuten ab der letzten Antwort oder Auffrischung durch Keep-warm; grün, ab 60 % Rest gelb, ab 20 % rot, bei 0 „abgelaufen“. Jede Minute neu gezeichnet. Dahinter die Trefferquote: der Anteil der Input-Tokens der letzten Antwort, der aus dem Cache kam (`Cache noch 42 min · Treffer 98 %` in der Desktop-App, `Cache 42 m / 98 %` im Terminal). |
-| **Keep-warm** | Ein Haken, in der Desktop-App „☐ / ☑ Warm halten“ (vor 1.1.1 „Cache warm halten“, englisch „Keep cache warm“ wie auf den Bildern), im Terminal `[ ]` / `[✓] Keep-warm`, standardmäßig gesetzt: frischt den Cache kurz vor Ablauf auf (unten). „(2×)“, im Terminal `↻2`, zählt die Auffrischungen seit der letzten Anfrage; warum Keep-warm wartet, wenn es wartet, steht in der Statuszeile. |
+| **Keep-warm** | Ein Haken, in der Desktop-App „☐ / ☑ Warm halten“ (vor 1.1.1 „Cache warm halten“, englisch „Keep cache warm“ wie auf den Bildern), im Terminal `[ ]` / `[✓] Keep-warm`, standardmäßig gesetzt (nicht gesetzt in einem Lauf einer geplanten Aufgabe der Desktop-App, 1.2.0): frischt den Cache kurz vor Ablauf auf (unten). „(2×)“, im Terminal `↻2`, zählt die Auffrischungen seit der letzten Anfrage; warum Keep-warm wartet, wenn es wartet, steht in der Statuszeile. |
 | **Kontext** | Füllung des Kontexts in Prozent und die Auto-Compact-Schwelle (`Kontext 5 % · Auto-Compact bei 97 %` in der Desktop-App, `Ctx 5 % / 97 %` im Terminal; „ca. 83 %“, im Terminal `83 %*` = Ersatzwert, wenn die Sitzung keine meldet). Die Anzeige füllt sich gegen die Schwelle: voll beim Auto-Compact, grün bis zur Hälfte davon, gelb bis 80 % davon, rot darüber (wo vor 1.1.0 das Wetter ☀️ 🌧️ ⛈️ umschlug). |
 | **Compact** | Wie `/compact`; hervorgehoben, solange die Anzeige des Kontexts rot ist. In der Desktop-App oder während Claude arbeitet wird `/compact` eingereiht. Blass, solange er nichts bewirken würde, und ein Druck sagt dann nur, warum: `Compact …`, während die Unterhaltung verdichtet wird (vom Knopf, per getipptem `/compact` oder Auto-Compact), `Compact eingereiht`, bis das eingereihte `/compact` startet, `Compact ✓` nach einem Compact oder `/clear`, bis ein Zug gelaufen ist. |
 | **Sitzungen** | Öffnet eine Seitenleiste mit allen Sitzungen auf dem Rechner, in denen der Mod läuft (unten). |
@@ -370,6 +370,12 @@ Cache kurz vor Ablauf auf:
 - **Standardmäßig an, dann schaltest nur du:** Eine neue Sitzung startet mit gesetztem Haken (mit der Option `keepWarm`
   auf `off` ohne). Der Mod setzt oder löscht ihn nie; deine Wahl gilt für diese Sitzung: Ein Neustart oder Fortsetzen
   behält sie, eine neue Sitzung und `/clear` starten, wie die Option sagt.
+- **Aus in geplanten Aufgaben (1.2.0):** Eine Sitzung, die eine geplante Aufgabe der Desktop-App gestartet hat,
+  beginnt ohne Haken, egal was die Option sagt: Zu so einem Lauf kommt niemand zurück, eine Auffrischung brächte
+  nichts. Der Mod fragt die App beim Start der Sitzung (unten); bis sie antwortet, und wo sie es nicht kann (Claude Code
+  im Terminal), entscheidet die Option. Dein Haken wirkt dort wie überall und bleibt. Claude Codes eigene geplante
+  Prompts in einer Sitzung (`/loop`, `CronCreate`) und Läufe mit `claude -p` unterscheidet er nicht: Sie starten, wie
+  die Option sagt.
 
 Eine Auffrischung ist eine eigene Anfrage und wird wie eine abgerechnet oder gezählt: Sie liest den ganzen Kontext aus
 dem Cache, dazu ein paar Tokens Antwort. Sie lohnt sich, wenn die nächste Anfrage später kommt, als der Cache gehalten
@@ -409,7 +415,7 @@ Zustandsdatei (`~/.claude/cache-wetter/`) wird nicht übernommen und kann weg.
 | --- | --- | --- |
 | `language` | `auto` | `de` oder `en` für Leiste, Meldungen und die Bitten und Hinweise an Claude; die Beschreibungen der Werkzeuge des Mods, die Frage von Keep-warm und die Antworten der Werkzeuge selbst (außer einer Pause- oder Shutdown-Bitte, der Liste anderer Sitzungen oder einer Hilfezeile, die sie weiterreichen) sind in beiden englisch. `auto` folgt `LC_ALL` / `LC_MESSAGES` / `LANG`, dann der Systemsprache (unter Windows, wo `LANG` meist leer ist). |
 | `askAboveMinutes` | `5` | Ab welcher Restlaufzeit eines laufenden Tasks Claude bei einer Pause nachfragt. |
-| `keepWarm` | `on` | Ob eine neue Sitzung mit gesetztem Keep-warm startet; `off` startet ohne. |
+| `keepWarm` | `on` | Ob eine neue Sitzung mit gesetztem Keep-warm startet; `off` startet ohne. Ein Lauf einer geplanten Aufgabe der Desktop-App startet in beiden Fällen ohne (1.2.0). |
 | `keepWarmHours` | `8` | Wie lange Keep-warm beim 1-Stunden-Cache in einer Sitzung weiterläuft, in der niemand arbeitet: 1 bis 18 Stunden. Bis 18 kostet eine Auffrischung weniger als ein Neuaufbau (ein Zehntel des Input-Preises oder weniger, bei Opus 5.5 ein Zwanzigstel, gegen das Doppelte); etwa 16 hält ihn über Nacht warm. Der 5-Minuten-Cache bleibt bei 45 Minuten. |
 | `notifications` | `on` | Eine Benachrichtigung, wenn der Shutdown-Countdown startet; `off` schickt keine. |
 | `taskProgress` | `on` | Die Aufgaben-Zeilen: Claudes Aufgabenliste oder Plan und die laufenden Läufe; `off` zeigt keine und liest keine Aufgabenliste und keinen Plan; die Hintergrund-Läufe, die der Stop-Hook meldet, liest der Mod weiter, für die Pause und die anderen Sitzungen. |
@@ -453,6 +459,10 @@ zusammen.
   das Handy verbrauchen dieselben Limits. Wo es diesen Server nicht gibt (Claude Code im Terminal) oder er elf Minuten
   nicht geantwortet hat, gelten die Werte von Claude Code selbst, die 5 Stunden und die Woche, wie die letzte Antwort
   sie gemeldet hat.
+- **Ob eine geplante Aufgabe die Sitzung gestartet hat (1.2.0):** in der Desktop-App vom selben Server, Werkzeug
+  `get_session` für `self`: Der Eintrag der Sitzung nennt die geplante Aufgabe, die sie gestartet hat
+  (`scheduledTaskId`). Gefragt beim Start der Sitzung (wieder, wenn der Mod neu gelesen wird, nicht nach `/clear`),
+  und eine Minute lang alle fünf Sekunden, solange keine Antwort kommt.
 
 ## Was der Mod auf deinem Rechner tut
 
@@ -547,14 +557,19 @@ und keine Zugangsdaten; die Nutzungsfenster kommen von Claude Code selbst, so wi
 der Desktop-App vom eigenen MCP-Server der App (1.1.0): Alle fünf Minuten und zu den Anlässen unter „Woher die Werte
 kommen“ ruft der Mod dessen Werkzeug `get_usage` ohne Argumente auf (`$.mcp.connect('ccd_session_mgmt')`, dann
 `$.mcp.call`). Das Werkzeug liest nur; der Mod behält von der Antwort Namen, Anteile und Rücksetzzeiten der Fenster, im
-Zustand der Sitzung, und schickt nichts davon irgendwohin. Keine eigene Anfrage des Mods fragt die API danach.
+Zustand der Sitzung, und schickt nichts davon irgendwohin. Keine eigene Anfrage des Mods fragt die API danach. Beim
+Start einer Sitzung (1.2.0) ruft er das Werkzeug `get_session` desselben Servers mit `{ session_id: 'self' }` auf, das
+ebenfalls nur liest, und behält von der Antwort nur, ob sie eine geplante Aufgabe nennt, im Speicher des Moduls: Nichts
+davon wird geschrieben oder verschickt.
 
 **Hooks.** `session.start` liest die Sprache, übernimmt Pause, Keep-warm und die zuletzt gesehene Cache-Laufzeit aus
 der Zustandsdatei, startet die Zeitgeber der Leiste und das Lebenszeichen, registriert die drei Werkzeuge des Mods,
 vermerkt die Fassung, die er ausführt (`$.store.set` und die Zustandsdatei), startet die Prüfungen oben, misst den
-Kontext, fragt die Desktop-App nach den Nutzungslimits (1.1.0) und liest das Transkript. `classic.SessionStart`, das bei jedem neuen Start der Sitzung wiederkommt
+Kontext, fragt die Desktop-App nach den Nutzungslimits (1.1.0) und danach, ob eine geplante Aufgabe die Sitzung
+gestartet hat (1.2.0), und liest das Transkript. `classic.SessionStart`, das bei jedem neuen Start der Sitzung wiederkommt
 (Fortsetzen, `/compact`, `/clear`), übernimmt Transkript-Pfad, Sitzungs-ID und -Titel und die Zeit seit der letzten
-Antwort, holt Pause und Keep-warm dieser Sitzung aus der Zustandsdatei, startet die Zeitgeber, registriert die
+Antwort, holt Pause und Keep-warm dieser Sitzung aus der Zustandsdatei, fragt die Desktop-App nach einer geplanten
+Aufgabe, wo `session.start` es nicht getan hat, startet die Zeitgeber, registriert die
 Werkzeuge, startet die Prüfungen und streicht zehn Sekunden später, was die Zustandsdatei von gelöschten Sitzungen
 hält. Die Hooks auf `prompt.submit` und `classic.Stop` handeln wie in der Tabelle,
 `turn.start` übergibt den Hinweis, dass ein geplanter Shutdown abgebrochen ist, und `tool.call` beantwortet die

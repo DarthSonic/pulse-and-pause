@@ -57,7 +57,7 @@ any words (“let's stop here for today”): once paused, Claude tells the band,
 | --- | --- |
 | **Gauges** (1.1.0) | A small gauge in front of each value: the cache, the context and each limit. In the desktop app, VS Code and on the phone a ring that fills clockwise from the top; in a terminal a circle in quarters, ○ ◔ ◑ ◕ ● (signs without emoji presentation, one column wide, measured so in Windows Terminal, unless a terminal draws East Asian ambiguous-width signs wide; Cascadia Mono and Cascadia Code carry all five, Consolas only ○ and ●, the rest from a fallback font). Each is coloured by its thresholds, the same everywhere; grey and empty while nothing is known yet. |
 | **Cache** | Minutes left of the prompt cache since the last response or keep-warm refresh; green, yellow from 60 % of the lifetime left, red from 20 %, “expired” at 0. Redrawn every minute. Then the hit rate: the share of the last response's input tokens that came from the cache (`Cache 42 min left · Hits 98 %` in the desktop app, `Cache 42 m / 98 %` in a terminal). |
-| **Keep-warm** | A checkbox, “☐ / ☑ Keep warm” in the desktop app (“Keep cache warm” before 1.1.1, as in the pictures), `[ ]` / `[✓] Keep-warm` in a terminal, checked by default: refreshes the cache shortly before it runs out (below). “(2×)”, `↻2` in a terminal, counts the refreshes since the last request; why keep-warm waits, when it does, stands in the status row. |
+| **Keep-warm** | A checkbox, “☐ / ☑ Keep warm” in the desktop app (“Keep cache warm” before 1.1.1, as in the pictures), `[ ]` / `[✓] Keep-warm` in a terminal, checked by default (unchecked in a run of one of the desktop app's scheduled tasks, 1.2.0): refreshes the cache shortly before it runs out (below). “(2×)”, `↻2` in a terminal, counts the refreshes since the last request; why keep-warm waits, when it does, stands in the status row. |
 | **Context** | Context fill in percent and the auto-compact threshold (`Context 5 % · auto-compact at 97 %` in the desktop app, `Ctx 5 % / 97 %` in a terminal; “about 83 %”, `83 %*` in a terminal: the fallback, when the session reports none). Its gauge fills against the threshold: full at auto-compact, green up to half of it, yellow up to 80 % of it, red above (where the weather ☀️ 🌧️ ⛈️ turned before 1.1.0). |
 | **Compact** | Same as `/compact`; highlighted while the context's gauge is red. In the desktop app, or while Claude is working, `/compact` is queued. Dimmed while it would do nothing, and a press then only says why: `Compact …` while the conversation compacts (the button's, a typed `/compact`, auto-compact), `Compact queued` until the queued `/compact` starts, `Compact ✓` after a compaction or `/clear` until a turn has run. |
 | **Sessions** | Opens a pane with every session on the computer that runs the mod (below). |
@@ -352,6 +352,11 @@ read costs a tenth of it or less. With **Keep-warm** checked the mod refreshes t
 - **On by default, then your switch alone:** a new session starts with keep-warm checked (with the option `keepWarm`
   set to `off`, unchecked). The mod never checks or unchecks it; your choice holds for this session: a restart or a
   resume keeps it, a new session and `/clear` start as the option says.
+- **Off in scheduled tasks (1.2.0):** a session that one of the desktop app's scheduled tasks started begins
+  unchecked, whatever the option says: nobody comes back to such a run, so a refresh would buy nothing. The mod asks
+  the app at the session's start (below); until it answers, and wherever it cannot (Claude Code in a terminal), the
+  option decides. Your switch works there as anywhere, and holds. Claude Code's own scheduled prompts in a session
+  (`/loop`, `CronCreate`) and `claude -p` runs are not told apart: they start as the option says.
 
 A refresh is a request of its own and is billed or counted like one: it reads the whole context from the cache, plus
 a few tokens of reply. It pays off when the next request comes later than the cache would have lasted.
@@ -390,7 +395,7 @@ A mod installed at the user scope from a terminal also loads in the Claude deskt
 | --- | --- | --- |
 | `language` | `auto` | `de` or `en` for the band, the toasts and the requests and notes Claude gets; the mod's tool descriptions, keep-warm's question and the tools' own answers (but for a pause or shutdown request, the list of other sessions or a help line they hand on) are English in either. `auto` follows `LC_ALL` / `LC_MESSAGES` / `LANG`, then the system locale (on Windows, where `LANG` is usually unset). |
 | `askAboveMinutes` | `5` | From which remaining time of a running task Claude asks at a pause. |
-| `keepWarm` | `on` | Whether a new session starts with keep-warm checked; `off` starts it unchecked. |
+| `keepWarm` | `on` | Whether a new session starts with keep-warm checked; `off` starts it unchecked. A run of one of the desktop app's scheduled tasks starts unchecked either way (1.2.0). |
 | `keepWarmHours` | `8` | How long keep-warm goes on with the 1-hour cache in a session nobody works in: 1 to 18 hours. Up to 18 a refresh costs less than building the cache again (a tenth of the input price or less, on Opus 5.5 a twentieth, against twice); about 16 keeps it warm overnight. The 5-minute cache keeps 45 minutes. |
 | `notifications` | `on` | A notification as the shutdown countdown starts; `off` sends none. |
 | `taskProgress` | `on` | The task rows: Claude's task list or plan, and the runs in flight; `off` shows neither and reads no task list or plan; the background runs the Stop hook reports are still read, for the pause and the other sessions. |
@@ -431,6 +436,10 @@ together with it in either order.
   has started over: other sessions, claude.ai and the phone spend the same limits. Where that server is absent (Claude
   Code in a terminal) or has not answered for eleven minutes, Claude Code's own readings stand, the 5 hours and the
   week as the last response reported them.
+- **Whether a scheduled task started the session (1.2.0):** in the desktop app from the same server, tool
+  `get_session` for `self`: the session's record names the scheduled task that started it (`scheduledTaskId`). Asked
+  at the session's start (again when the mod is read anew, not after `/clear`), and every five seconds for a minute
+  while no answer comes.
 
 ## What the mod does on your machine
 
@@ -520,16 +529,19 @@ usage windows come from Claude Code itself, as its status line shows them, and i
 MCP server (1.1.0): every five minutes, and on the occasions under “Where the values come from”, the mod calls its
 tool `get_usage` with no arguments (`$.mcp.connect('ccd_session_mgmt')`, then `$.mcp.call`). That tool only reads;
 the mod keeps of its answer the windows' names, shares and reset times, in the session's state, and sends none of it
-anywhere. No request of the mod's own asks the API for them.
+anywhere. No request of the mod's own asks the API for them. At a session's start (1.2.0) it calls that server's tool
+`get_session` with `{ session_id: 'self' }`, which also only reads, and keeps of the answer only whether it names a
+scheduled task, in the module's memory: nothing of it is written or sent.
 
 **Hooks.** `session.start` reads the language, takes the pause, keep-warm and the cache lifetime last seen from the
 state file, starts the band's timers and the sign of life, registers the mod's three tools, notes the version it runs
 (`$.store.set` and the state file), runs the checks above, measures the context, asks the desktop app for the usage
-limits (1.1.0) and reads the transcript.
+limits (1.1.0) and whether a scheduled task started the session (1.2.0), and reads the transcript.
 `classic.SessionStart`, which comes again at every new start of the session (resume, `/compact`, `/clear`), takes the
 transcript path, the session's id and title and the time since the last response, takes this session's pause and
-keep-warm from the state file, starts the timers, registers the tools, runs the checks and, ten seconds on, drops what
-the state file holds of deleted sessions. The
+keep-warm from the state file, asks the desktop app about a scheduled task where `session.start` has not, starts the
+timers, registers the tools, runs the checks and, ten seconds on, drops what the state file holds of deleted
+sessions. The
 `prompt.submit` and `classic.Stop` hooks act as in the table above, `turn.start` hands over the note that a planned
 shutdown is cancelled, and `tool.call` answers the mod's own tools, turns a question dialog away where the table
 says, and turns away a shell command that powers the computer off; `classic.PermissionRequest` turns away a permission prompt during a pause or before a
