@@ -12,9 +12,10 @@
 ![pulse-and-pause, als Icon eine Pulslinie, die in ein Pause-Zeichen läuft; englisch: der Puls jeder Sitzung in einer Leiste und die geregelte Aufforderung an Claude, zu pausieren oder herunterzufahren — Aufgaben und Läufe, alle Sitzungen, Kontext und Auto-Compact, Nutzungslimits für 5 Stunden, Woche und Fable, Pause / Weiter, Shutdown, Standby oder Ruhezustand, der Prompt-Cache mit Keep-warm, Compact. Die Leiste in der Desktop-App: Compact hervorgehoben; ein grüner Ring mit Cache noch 40 Minuten und Treffer 100 %, „Keep cache warm“ gesetzt, ein roter Ring mit Kontext 89 % bei Auto-Compact ab 95 %; die Limits, jedes mit grünem Ring: 5 h 9 %, neu um 19:00, Woche 51 %, Fable 23 %, beide neu Samstag 21:00; dann 2 von 5 Aufgaben erledigt, Writing tests seit 4 Minuten, eine Testsuite nach ihrer Schätzung zu etwa 63 % durch und ein Subagent seit 2 Minuten bei der Arbeit. Darunter die Leiste in Windows Terminal, mit ihren Kreisen und ihrer Limit-Zeile](docs/social-preview.png)
 
 > [!TIP]
-> **Kostenlos und Open Source.** Spart dir die Leiste Zeit oder Cache, kannst du ihre Weiterentwicklung unterstützen:
+> **Kostenlos und Open Source.** Spart dir die Leiste Zeit oder Cache, kannst du ihre Weiterentwicklung unterstützen,
+> auf GitHub oder ohne Konto auf Ko-fi:
 >
-> [![Auf GitHub unterstützen](https://img.shields.io/badge/Auf%20GitHub%20unterst%C3%BCtzen-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/DarthSonic)
+> [![Unterstütze mich auf GitHub](docs/sponsor-github-de.svg)](https://github.com/sponsors/DarthSonic) [![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/darthsonic)
 
 Ein Mod für [Claude Code](https://code.claude.com), wenn du weg musst. **Pause** lässt Claude Laufendes zu Ende
 bringen, den Stand sichern und warten, in dieser Sitzung oder in allen, bis du **Weiter** drückst. **Shutdown**
@@ -689,7 +690,8 @@ nicht als Issue melden, sondern vertraulich, wie [SECURITY.md](SECURITY.md) (auf
 [ROADMAP.md](ROADMAP.md) (auf Englisch).
 
 Spart dir die Leiste Zeit oder Cache, kannst du ihre Weiterentwicklung über
-[GitHub Sponsors](https://github.com/sponsors/DarthSonic) unterstützen.
+[GitHub Sponsors](https://github.com/sponsors/DarthSonic) oder ohne GitHub-Konto über
+[Ko-fi](https://ko-fi.com/darthsonic) unterstützen.
 
 ## Danksagung
 

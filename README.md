@@ -12,9 +12,10 @@
 ![pulse-and-pause, its icon a pulse line running into a pause sign: the pulse of every session in one band, and an orderly request to Claude to pause or shut down — tasks and runs, all sessions, context and auto-compact, usage limits for 5 hours, the week and Fable, Pause / Resume, Shutdown, Standby or Hibernate, the prompt cache with keep-warm, Compact. The band in the desktop app: Compact highlighted; a green ring with cache 40 minutes left and hits 100 %, Keep cache warm checked, a red ring with context 89 % at auto-compact 95 %; the limits, each with its green ring: 5 h 9 % resets at 19:00, Week 51 %, Fable 23 %, both reset Saturday 21:00; then 2 of 5 tasks done, Writing tests for 4 minutes, a test suite about 63 % through by its estimate, and a subagent at work for 2 minutes. Below, the band in Windows Terminal, with its circles and its row of limits](docs/social-preview.png)
 
 > [!TIP]
-> **Free and open source.** If the band saves you time or cache, you can support its development:
+> **Free and open source.** If the band saves you time or cache, you can support its development, on GitHub
+> or, without an account, on Ko-fi:
 >
-> [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor%20on%20GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/DarthSonic)
+> [![Sponsor me on GitHub](docs/sponsor-github.svg)](https://github.com/sponsors/DarthSonic) [![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/darthsonic)
 
 A [Claude Code](https://code.claude.com) mod for stepping away. **Pause** has Claude finish what is running, save its
 state and wait, in this session or in all of them, until you press **Resume**. **Shutdown** pauses them the same way
@@ -649,7 +650,8 @@ mod needs no account and no sample data: install it and open a session. Report a
 [SECURITY.md](SECURITY.md) describes, not in an issue. What comes next: [ROADMAP.md](ROADMAP.md).
 
 If the band saves you time or cache, you can support its development through
-[GitHub Sponsors](https://github.com/sponsors/DarthSonic).
+[GitHub Sponsors](https://github.com/sponsors/DarthSonic) or, without a GitHub account, on
+[Ko-fi](https://ko-fi.com/darthsonic).
 
 ## Credits
 
