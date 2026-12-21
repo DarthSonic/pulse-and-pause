@@ -208,6 +208,33 @@ export function fillAgainst(
   return { percent: Math.round((tokens / compactWindow) * 100), tokens, window: compactWindow }
 }
 
+/**
+ * The tokens a response was answered over: uncached, cache-written and cache-read together, as Claude Code counts the
+ * context (`context.tokens`, the status line's `total_input_tokens`).
+ */
+export function answeredOver(usage: {
+  input_tokens: number
+  cache_read_input_tokens: number
+  cache_creation_input_tokens: number
+}): number {
+  return usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens
+}
+
+/**
+ * The context one count of tokens leaves (1.2.1): a request's own, or the count Claude Code gives after a compaction.
+ * Against the window the session compacts at where it is known, else against the window last measured; with neither,
+ * the count without a percentage.
+ */
+export function fillOfCount(
+  tokens: number | null,
+  previous: { window: number } | null,
+  compactWindow: number | null,
+): { percent: number | null; tokens: number | null; window: number } {
+  const window = previous?.window ?? 0
+  const percent = tokens !== null && window > 0 ? Math.round((tokens / window) * 100) : null
+  return fillAgainst({ tokens, percent, window }, compactWindow)
+}
+
 /** The window the session compacts at, as its context breakdown says it; null where it says none. */
 export function compactWindowOf(breakdown: { rawMaxTokens?: number; maxTokens?: number } | undefined): number | null {
   const window = breakdown?.rawMaxTokens ?? breakdown?.maxTokens

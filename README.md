@@ -559,7 +559,8 @@ whether the model changed), `classic.Notification` (a permission prompt waits fo
 conversation has run, and when a question to you is answered), `turn.step` (token counts, the model it names, and when a request reads
 the cache) and `session.measure` (token counts, the window the session compacts at, and the usage windows of a subscription), `turn.complete`, `session.end`, `session.attach` (1.0.1: the desktop app or a
 phone joins the session, as on switching to it; the band then shows its version, and nothing of the event is read), and `session.compact`
-(whether the main conversation compacted, on its own or not, and its counts before and after, for the status row;
+(whether the main conversation compacted, on its own or not, and its counts before and after, for the status row, the
+count after also as the context until the first response after it;
 after one you started it logs the summary as lines the model does not read). The `turn.step` hook runs on each request of a turn,
 a subagent's too, and acts only on those of the main conversation: it notes when the request goes out, then reads the
 response's token counts and model. It changes nothing in the request or in Claude's reply, passes the reply on piece by

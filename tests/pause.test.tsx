@@ -2897,6 +2897,78 @@ describe('keep-warm', () => {
     await ui.unmount()
   })
 
+  // Live (2026-12-21, Traumfabrik): after a /compact at 646.485 of 700.000 tokens the band showed 92 % for minutes of a
+  // long turn, where its requests read about 281.000. Claude Code's own measure still named the last response before
+  // the compaction, and the band took the context from it alone (1.2.1).
+  test('the context follows each request, and after a compaction it is Claude Code’s count until the first response', SLOW, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: START })
+    const files = disk(on)
+    engine(on)
+    forks(on)
+    on('turn.complete', () => ({ text: '' }))
+    on('session.start', (_, e) => ({ cwd: e.cwd }))
+    on('session.measure', ($, e) => ({ changed: e.changed }))
+    on('session.compact', () => ({ messages: SUMMARY, tokensBefore: 646_485, tokensAfter: 69_550 }))
+    // Claude Code's own reading: the last response before the compaction, against the model's window, all along.
+    const STALE = { window: 1_000_000, tokens: 646_485, percent: 65 }
+    on('session.usage', () => ({
+      value: {
+        startedAt: 0,
+        context: { ...STALE, breakdown: { isAutoCompactEnabled: true, autoCompactThreshold: 665_000, maxTokens: 700_000, rawMaxTokens: 700_000 } as never },
+        rateLimits: [],
+      },
+    }))
+    let usage = { input_tokens: 2, output_tokens: 300, cache_read_input_tokens: 54_322, cache_creation_input_tokens: 210_476 }
+    on('turn.step', async function* (_: unknown, e: { turnId: string; index: number }) {
+      return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'tool_use', usage }
+    } as never)
+    const request = async (turnId: string, index: number) => {
+      const step = $.turn.step({ turnId, index, model: 'claude-opus-5-5' } as never) as unknown as AsyncIterable<unknown>
+      for await (const _ of step) {
+        // drained
+      }
+    }
+    // What the sessions overview reads of this session: the band hides the context while the cache is gone.
+    const overviewPercent = async () => {
+      await clock.advance(16_000)
+      const state = JSON.parse(files[STATE] ?? '{}') as { liveSessions?: Record<string, { contextPercent?: number | null }> }
+      return state.liveSessions?.['c21']?.contextPercent
+    }
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await $.classic.SessionStart({ source: 'startup', session_id: 'c21' })
+    await $.classic.Stop(stop(undefined, 'c21'))
+    await $.turn.start({ text: 'weiter', turnId: 't1' })
+    await request('t1', 0)
+    usage = { input_tokens: 2, output_tokens: 300, cache_read_input_tokens: 645_842, cache_creation_input_tokens: 641 }
+    await request('t1', 1)
+    expect(await ui.find({ type: 'Text', text: /Kontext 92 % · Auto-Compact bei 95 %/ })).toBeDefined()
+    await $.turn.complete({ turnId: 't1', reason: 'answer', answer: 'Erledigt.' } as never)
+    // The compaction: Claude Code's count after it, against the window the session compacts at.
+    await compacted($)
+    expect(await overviewPercent()).toBe(10)
+    // Claude Code's own measure and a stop still read the count from before it: the compaction's count stands.
+    await $.session.measure({ context: STALE, rateLimits: [], changed: ['context'] } as never)
+    await $.classic.Stop(stop(undefined, 'c21'))
+    expect(await overviewPercent()).toBe(10)
+    // A reload of the mod in between (it raises session.start again, which reads the context): the same.
+    await $.session.start({ cwd: 'C:/Users/test/repo' } as never)
+    expect(await overviewPercent()).toBe(10)
+    // The first response after it: what it was answered over, 264.800 tokens.
+    usage = { input_tokens: 2, output_tokens: 300, cache_read_input_tokens: 54_322, cache_creation_input_tokens: 210_476 }
+    await $.turn.start({ text: 'weiter', turnId: 't2' })
+    await request('t2', 0)
+    expect(await ui.find({ type: 'Text', text: /Kontext 38 % · Auto-Compact bei 95 %/ })).toBeDefined()
+    // Each request of the turn moves it, with no measure between.
+    usage = { input_tokens: 2, output_tokens: 300, cache_read_input_tokens: 278_869, cache_creation_input_tokens: 2_299 }
+    await request('t2', 1)
+    expect(await ui.find({ type: 'Text', text: /Kontext 40 % · Auto-Compact bei 95 %/ })).toBeDefined()
+    // From the first response on, Claude Code's measure counts again.
+    await $.session.measure({ context: { window: 1_000_000, tokens: 290_000, percent: 29 }, rateLimits: [], changed: ['context'] } as never)
+    expect(await ui.find({ type: 'Text', text: /Kontext 41 % · Auto-Compact bei 95 %/ })).toBeDefined()
+    await ui.unmount()
+  })
+
   test('in English the row reads „Auto-compact: … tokens“, in a terminal too, and counts from the second on', { ...EN, timeoutMs: 30_000 }, async ($, on) => {
     mock.store(on)
     mock.clock(on, { now: START })

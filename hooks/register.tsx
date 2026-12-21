@@ -62,6 +62,8 @@ import {
   resetClock,
   thresholdPercent,
   fillAgainst,
+  fillOfCount,
+  answeredOver,
   compactWindowOf,
   ttlFromTranscript,
   turnsToCompact,
@@ -155,7 +157,7 @@ import {
 } from './shutdown'
 
 // Written at every load: which code a session runs, read off the state file on disk.
-const CODE_VERSION = '1.2.0'
+const CODE_VERSION = '1.2.1'
 
 const lastResponseAt = atom({ plugin: 'pulse-and-pause', key: 'lastResponseAt' } as const, null)
 const ttl = atom({ plugin: 'pulse-and-pause', key: 'ttl' } as const, null)
@@ -164,6 +166,10 @@ const context = atom({ plugin: 'pulse-and-pause', key: 'context' } as const, nul
 const threshold = atom({ plugin: 'pulse-and-pause', key: 'threshold' } as const, null)
 // The window the session compacts at (0.12.6), from its context breakdown; null until one was read.
 const compactWindow = atom({ plugin: 'pulse-and-pause', key: 'compactWindow' } as const, null)
+// From a compaction of the main conversation to the first response after it (1.2.1): the context is Claude Code's
+// count after the compaction, as its own measure still names the last response before it (live 2026-12-21: 92 %
+// stood for minutes where 40 % was true). In the session's state, so a reload of the mod in between keeps it.
+const isContextFromCompaction = atom({ plugin: 'pulse-and-pause', key: 'isContextFromCompaction' } as const, false)
 const now = atom({ plugin: 'pulse-and-pause', key: 'now' } as const, 0)
 const transcriptPath = atom({ plugin: 'pulse-and-pause', key: 'transcriptPath' } as const, null)
 // The Compact button's state (0.12.7): a press does something only in 'idle'.
@@ -754,8 +760,12 @@ async function currentLang($: EngineInterface): Promise<Lang> {
 
 async function refreshContext($: EngineInterface): Promise<void> {
   const { context: c, rateLimits } = await $.session.usage()
-  const fill: ContextFill = fillAgainst(c, await read($, compactWindow))
-  await update($, context, () => fill)
+  // A reload between a compaction and the first response after it (1.2.1): Claude Code's count is still the one from
+  // before, and the mod's stands.
+  if (!(await read($, isContextFromCompaction))) {
+    const fill: ContextFill = fillAgainst(c, await read($, compactWindow))
+    await update($, context, () => fill)
+  }
   await noteEngineUsage($, rateLimits)
 }
 
@@ -876,9 +886,11 @@ async function refreshThreshold($: EngineInterface): Promise<void> {
     const b = usage.context.breakdown
     const window = compactWindowOf(b)
     await update($, compactWindow, () => window)
-    // The tokens as last measured stand; only the window they are measured against changes here.
+    // The tokens as last measured stand; only the window they are measured against changes here. After a compaction
+    // the session's own count is still the one from before it: the mod's stands, even where it has none.
+    const isFromCompaction = await read($, isContextFromCompaction)
     await update($, context, before =>
-      before === null || before.tokens === null
+      before === null || (before.tokens === null && !isFromCompaction)
         ? fillAgainst(usage.context, window)
         : fillAgainst({ tokens: before.tokens, percent: before.percent, window: usage.context.window }, window),
     )
@@ -2887,6 +2899,15 @@ export const register: Register = (on, options) => {
       await update($, now, () => at)
       // The response wrote the conversation's cache anew, after a compaction or a switch of model too.
       await update($, cacheGoneAt, () => null)
+      // The context with each request of the conversation's own (1.2.1), not only once Claude Code measures it at the
+      // turn's end: a long turn, and one after a compaction, show what the last request was answered over. A refresh
+      // of an idle session reads the same context and is not counted.
+      if (sentAt !== null) {
+        if (await read($, isContextFromCompaction)) await update($, isContextFromCompaction, () => false)
+        const tokens = answeredOver(result.usage)
+        const window = await read($, compactWindow)
+        await update($, context, previous => fillOfCount(tokens, previous, window))
+      }
       // Answered: the idle span starts over from the request, and Claude waits for no one. A request that failed read
       // nothing and counts for nothing.
       if (sentAt !== null) await markActive($, sentAt, true)
@@ -2900,9 +2921,12 @@ export const register: Register = (on, options) => {
     const result = await next(e)
     if (e.changed.includes('rateLimits')) await noteEngineUsage($, e.rateLimits, true)
     if (e.changed.includes('context')) {
-      // The event never carries the breakdown: the window is the one refreshThreshold read last.
-      const fill: ContextFill = fillAgainst(e.context, await read($, compactWindow))
-      await update($, context, () => fill)
+      // The event never carries the breakdown: the window is the one refreshThreshold read last. Until the first
+      // response after a compaction its count is the one from before it, and the mod's stands.
+      if (!(await read($, isContextFromCompaction))) {
+        const fill: ContextFill = fillAgainst(e.context, await read($, compactWindow))
+        await update($, context, () => fill)
+      }
       const at = await $.clock.now().catch(() => null)
       if (at !== null && !isReadingThreshold && at - thresholdReadAt >= THRESHOLD_REREAD_MS) {
         thresholdReadAt = at
@@ -3174,6 +3198,8 @@ export const register: Register = (on, options) => {
     // The count of compactions is the conversation's (1.0.0): a new one starts at 0, and one resumed in its place
     // gets its own back from Claude Code after this hook, where it kept one. Written first: the hook has two seconds.
     if (e.reason === 'clear' || e.reason === 'resume') await update($, compactions, () => ({ count: 0, last: null }))
+    // Another conversation is not the compacted one: Claude Code's own measure stands again.
+    await update($, isContextFromCompaction, () => false)
     if (e.reason === 'clear') {
       await enterRunning($)
       // A new conversation grows its own way: the forecast starts over.
@@ -3312,6 +3338,14 @@ export const register: Register = (on, options) => {
         { lasts: 'transcript' },
       )
       $.clock.after(COMPACTION_SHOWN_MS + 500, () => void tick($).catch(() => undefined))
+      // The context until the first response after it (1.2.1): Claude Code's count after the compaction, which runs
+      // low (live 2026-12-21: 69,550 given, the first request read 264,800), as Claude Code's own measure still names
+      // the last response before it. The forecast counts growth again from the end of the next turn on: from here it
+      // would count the low count as a turn's growth.
+      await update($, isContextFromCompaction, () => true)
+      const window = await read($, compactWindow)
+      await update($, context, previous => fillOfCount(countAfter, previous, window))
+      await update($, lastTurnContext, () => null)
     }
     if (e.trigger !== 'manual' && e.trigger !== 'plugin') return result
 
@@ -3319,8 +3353,6 @@ export const register: Register = (on, options) => {
     for (const line of compactionLines(result.messages, result.tokensBefore ?? before, result.tokensAfter, lang)) {
       $.ui.log(line)
     }
-
-    await refreshContext($)
     return result
   }).catch(($, e, next) => next(e))
 

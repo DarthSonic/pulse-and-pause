@@ -42,6 +42,8 @@ import {
   usageStopping,
   usageToShow,
   withGrowth,
+  answeredOver,
+  fillOfCount,
 } from '../hooks/logic'
 import { agentLabel, agentStateOf, runRows } from '../hooks/pause'
 
@@ -63,6 +65,20 @@ describe('the context forecast', () => {
     expect(turnsToCompact(158_000, 160_000, [10_000, 10_000, 10_000])).toBe(1)
     expect(turnsToCompact(170_000, 160_000, [10_000, 10_000, 10_000])).toBe(1)
     expect(turnsToCompact(null, 160_000, [10_000, 10_000, 10_000])).toBeNull()
+  })
+})
+
+// The context from one count (1.2.1): a request's, or Claude Code's after a compaction.
+describe('the context from a count', () => {
+  test('a request counts uncached, written and read tokens; against the compaction window, else the last one', async () => {
+    expect(answeredOver({ input_tokens: 2, cache_read_input_tokens: 54_322, cache_creation_input_tokens: 210_476 })).toBe(264_800)
+    expect(fillOfCount(264_800, { window: 1_000_000 }, 700_000)).toEqual({ percent: 38, tokens: 264_800, window: 700_000 })
+    // No compaction window known: the window measured last.
+    expect(fillOfCount(250_000, { window: 1_000_000 }, null)).toEqual({ percent: 25, tokens: 250_000, window: 1_000_000 })
+    // Nothing measured yet: the count, no percentage.
+    expect(fillOfCount(250_000, null, null)).toEqual({ percent: null, tokens: 250_000, window: 0 })
+    // A compaction that gave no count after it: nothing known.
+    expect(fillOfCount(null, { window: 700_000 }, 700_000)).toEqual({ percent: null, tokens: null, window: 700_000 })
   })
 })
 

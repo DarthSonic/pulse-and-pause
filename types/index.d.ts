@@ -174,6 +174,9 @@ declare module 'claude-code' {
       context: ContextFill | null
       /** The window the session compacts at (0.12.6), from its context breakdown. */
       compactWindow: number | null
+      /** From a compaction of the main conversation to the first response after it (1.2.1): the context is Claude
+       * Code's count after the compaction, as its own measure still names the last response before it. */
+      isContextFromCompaction: boolean
       threshold: Threshold | null
       now: number
       transcriptPath: string | null

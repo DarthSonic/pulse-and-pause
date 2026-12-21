@@ -2,6 +2,20 @@
 
 Versions from 0.9.0 on carry a git tag `v<version>`; earlier versions have none.
 
+## 1.2.1 — unreleased
+
+- **The context follows each request:** the band read the context only when Claude Code measured it, at the end of a
+  turn (or when a limit moved a whole point), so a long turn showed an old figure for minutes, and the forecast
+  (`Auto-compact in about 3 turns`) with it. Now each request of the main conversation sets it, from what it was
+  answered over (uncached, written and read tokens together, as Claude Code counts it). A keep-warm refresh does not.
+- **After a compaction the context shows the new conversation:** right after `/compact` the mod read the context
+  again, while Claude Code still named the last response before the compaction: in a session compacted from 646,485
+  of 700,000 tokens the band stayed at 92 % into the next turn, where its requests read about 40 %. Now, until the
+  first response after a compaction, the context is Claude Code's count after it (the sessions overview shows it;
+  the band hides the context then anyway, as the cache is gone), an auto-compact's too; that response then sets the
+  real one. Claude Code's count runs low (69,550 there, where the first request read 264,800). The forecast counts
+  growth again from the end of the first turn after the compaction, never from that low count.
+
 ## 1.2.0 — 2026-12-17
 
 - **Keep-warm starts off in scheduled tasks:** a session that one of the desktop app's scheduled tasks started begins
