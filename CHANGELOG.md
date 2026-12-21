@@ -2,7 +2,7 @@
 
 Versions from 0.9.0 on carry a git tag `v<version>`; earlier versions have none.
 
-## 1.2.1 — unreleased
+## 1.2.1 — 2026-12-21
 
 - **The context follows each request:** the band read the context only when Claude Code measured it, at the end of a
   turn (or when a limit moved a whole point), so a long turn showed an old figure for minutes, and the forecast
