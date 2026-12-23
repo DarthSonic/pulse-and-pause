@@ -2,7 +2,7 @@
 
 Versions from 0.9.0 on carry a git tag `v<version>`; earlier versions have none.
 
-## 1.2.2 — unreleased
+## 1.2.2 — 2026-12-23
 
 - **No band on the desktop app's “New” screen:** the app starts a session ahead of the first prompt, and the band drew
   there already, though the person was in no session yet. In the desktop app it now appears with the first prompt.
