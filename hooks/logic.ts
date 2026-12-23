@@ -249,17 +249,26 @@ export function thresholdPercent(autoCompactThreshold: number | undefined, windo
 
 /**
  * The cache lifetime the session's last cache write used, read off transcript lines (JSONL): the API reports each
- * write split by lifetime (`ephemeral_5m_input_tokens`, `ephemeral_1h_input_tokens`). The latest write that wrote
+ * write split by lifetime (`ephemeral_5m_input_tokens`, `ephemeral_1h_input_tokens`). The latest response that wrote
  * anything decides; null when the text holds none.
+ *
+ * Only a response's own figures count, not those of its `iterations` (1.2.2): after a call of the advisor the API
+ * writes the rest of the response for five minutes, in a session whose cache lives an hour (measured 2026-12-23).
  */
 export function ttlFromTranscript(text: string): 5 | 60 | null {
-  const blocks = text.match(/"cache_creation":\{[^}]*\}/g) ?? []
-  for (let i = blocks.length - 1; i >= 0; i--) {
-    const block = blocks[i] ?? ''
-    const fiveMinutes = Number(/"ephemeral_5m_input_tokens":(\d+)/.exec(block)?.[1] ?? 0)
-    const oneHour = Number(/"ephemeral_1h_input_tokens":(\d+)/.exec(block)?.[1] ?? 0)
-    if (fiveMinutes > 0) return 5
-    if (oneHour > 0) return 60
+  const lines = text.split('\n')
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i] ?? ''
+    if (!line.includes('"type":"assistant"') || !line.includes('"cache_creation"')) continue
+    try {
+      const entry = JSON.parse(line)
+      if (entry?.isSidechain === true) continue
+      const written = entry?.message?.usage?.cache_creation
+      if (Number(written?.ephemeral_1h_input_tokens ?? 0) > 0) return 60
+      if (Number(written?.ephemeral_5m_input_tokens ?? 0) > 0) return 5
+    } catch {
+      // A line cut short, or none of the transcript's own: the one before it decides.
+    }
   }
   return null
 }

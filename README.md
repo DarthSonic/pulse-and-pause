@@ -50,6 +50,9 @@ any words (“let's stop here for today”): once paused, Claude tells the band,
 
 ## What the band shows
 
+In the desktop app the band appears with the first prompt of a session, not yet on the “New” screen (1.2.2); in a
+terminal it is there from the start.
+
 ![The band in Windows Terminal: a full green circle with cache 59 minutes left and hits 99 %, Keep-warm checked, a green quarter circle with context 22 % of a 92 % threshold, then Compact, Sessions, Pause and Shutdown; in the second row the limits Claude Code itself reports: 5h 13 % resetting at 19:00 with a quarter circle, Wk 51 % resetting Saturday 21:00 with a half circle](docs/band-terminal.png)
 
 ![The band in the Claude desktop app: the buttons Compact (highlighted, as the context nears auto-compact), Sessions, Pause and Shutdown in the first row; below them a green ring, nearly full, with cache 57 minutes left and hits 100 %, Keep cache warm checked, and a red ring with context 78 % and auto-compact at 92 %; in the third row the limits, each with its green ring: 5 h 9 % resets at 19:00, Week 51 %, Fable 23 %, both reset Saturday 21:00](docs/band-desktop.png)
@@ -268,6 +271,7 @@ The band knows the other Claude Code sessions on the computer that run the mod: 
 state file every 15 seconds (its folder, its pause, how long Claude has been working there, its background runs by
 description, where a run has none by its command's first line (up to 60 characters) until Claude next stops and by
 its kind after, and for the overview its context against its threshold, when its cache lapses, keep-warm and its model).
+A session the desktop app starts ahead for its “New” screen counts from its first prompt on (1.2.2).
 
 **The overview.** The **Sessions** button (⧉ in the desktop app) opens a pane with each of them, this session first:
 its state (working for 12 min, paused for 3 min, idle, waiting for an approval), `Ctx 42 % / 97 %`, the cache time
@@ -421,13 +425,16 @@ together with it in either order.
 
 ## Where the values come from
 
-- **Cache lifetime (5 min / 1 h):** from the session's transcript, which records every cache write split by lifetime
-  (`ephemeral_5m_input_tokens`, `ephemeral_1h_input_tokens`); the latest write that wrote anything decides. A
-  transcript over 3.5 MiB is not read (since Claude Code 2.1.300 a transcript also records each request's system prompt
-  and tools, so a long session gets there early). On a model switch the switch's own report decides, and a resumed
-  session's start tells it when its last response is 5 to 60 minutes old (whether Claude Code calls the cache likely
-  expired). Until a reading of its own, a session shows the lifetime last seen: plainly when a session read it within
-  the last day (it follows your account's setting, not the session), else with `?`.
+- **Cache lifetime (5 min / 1 h):** `$.session.usage()` names it (`promptCache.ttl`) from the session's first response
+  on; read at the start and with each request of the main conversation (since 1.2.2). Where Claude Code names none, the
+  session's transcript, which records every cache write split by lifetime (`ephemeral_5m_input_tokens`,
+  `ephemeral_1h_input_tokens`): the latest response that wrote anything decides, without what it wrote after a call of
+  the advisor, which is for five minutes in every session. A transcript over 3.5 MiB is not read (since Claude Code
+  2.1.300 a transcript also records each request's system prompt and tools, so a long session gets there early). On a
+  model switch the switch's own report decides, and a resumed session's start tells it when its last response is 5 to
+  60 minutes old (whether Claude Code calls the cache likely expired). Until a reading of its own, a session shows the
+  lifetime last seen: plainly when a session read it within the last day (it follows your account's setting, not the
+  session), else with `?`.
 - **Hit rate and time of the last response:** from every model request of the main conversation; in a resumed session,
   until its first request, from the session start's report of how long ago the last response was.
 - **Context and threshold:** `$.session.usage()`; the threshold from the local estimate (no API request).
@@ -557,15 +564,16 @@ type, whether Claude waits for the subagent or it runs in the background, and th
 mod reads the subagents' states with `$.agent.list()`), `prompt.submit` (a background run's notice that it ended, by its text), `classic.PostModelSwitch` (the cache lifetime, and
 whether the model changed), `classic.Notification` (a permission prompt waits for you), `tool.call` otherwise (when a call of the
 conversation has run, and when a question to you is answered), `turn.step` (token counts, the model it names, and when a request reads
-the cache) and `session.measure` (token counts, the window the session compacts at, and the usage windows of a subscription), `turn.complete`, `session.end`, `session.attach` (1.0.1: the desktop app or a
+the cache; after each the mod asks `$.session.usage()` for the cache lifetime, 1.2.2) and `session.measure` (token counts, the window the session compacts at, and the usage windows of a subscription), `turn.complete`, `session.end`, `session.attach` (1.0.1: the desktop app or a
 phone joins the session, as on switching to it; the band then shows its version, and nothing of the event is read), and `session.compact`
 (whether the main conversation compacted, on its own or not, and its counts before and after, for the status row, the
 count after also as the context until the first response after it;
 after one you started it logs the summary as lines the model does not read). The `turn.step` hook runs on each request of a turn,
 a subagent's too, and acts only on those of the main conversation: it notes when the request goes out, then reads the
-response's token counts and model. It changes nothing in the request or in Claude's reply, passes the reply on piece by
+response's token counts and model, and the cache lifetime. It changes nothing in the request or in Claude's reply, passes the reply on piece by
 piece as it streams, adds no tool call and changes none, and takes no permission decision. The `ui.render` hook draws the
-band, the sessions overview and stacks the bands of other mods beneath it; `ui.press` opens the overview when you
+band (in the desktop app only once the conversation has begun, 1.2.2: for that the mod asks `$.session.messages` for the
+last message, and looks only at whether there is one), the sessions overview and stacks the bands of other mods beneath it; `ui.press` opens the overview when you
 press **Sessions**.
 
 ### Check it yourself

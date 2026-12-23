@@ -2131,6 +2131,82 @@ describe('the cache lifetime', () => {
     expect(JSON.parse(files[STATE] ?? '{}').ttlMinutes).toBe(5)
     await ui.unmount()
   })
+
+  // What Claude Code names for the main conversation's cache (1.2.2), and a request of it.
+  function reporting(on: On, first?: '5m' | '1h') {
+    const reported: { ttl: '5m' | '1h' | undefined } = { ttl: first }
+    on('session.usage', () => ({
+      value: {
+        startedAt: 0,
+        context: { window: 200_000, percent: 5, tokens: 10_000 },
+        rateLimits: [],
+        ...(reported.ttl === undefined ? {} : { promptCache: { isWarm: true, ttl: reported.ttl } }),
+      },
+    }))
+    on('turn.step', async function* (_: unknown, e: { turnId: string; index: number }) {
+      const usage = { input_tokens: 4, output_tokens: 43, cache_read_input_tokens: 108_398, cache_creation_input_tokens: 21_413 }
+      return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage }
+    } as never)
+    return reported
+  }
+  async function request($: Engine, index: number): Promise<void> {
+    const step = $.turn.step({ turnId: 'a1', index, model: 'claude-opus-5-6' } as never) as unknown as AsyncIterable<unknown>
+    for await (const _ of step) {
+      // drained
+    }
+  }
+
+  // Live 2026-12-23: a session with an hour showed „5 min“ from the stop after a call of the advisor on, for good.
+  test('what Claude Code names stands: over a wrong one of another session, a transcript, and through a change', { ...DE, timeoutMs: 30_000 }, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: 100 * HOUR })
+    const fiveMinuteWrite = ONE_HOUR_WRITE.replace('"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":1624', '"ephemeral_5m_input_tokens":1703,"ephemeral_1h_input_tokens":0')
+    const files = disk(on, {
+      [STATE]: JSON.stringify({ ttlMinutes: 5, ttlConfirmedAt: 99 * HOUR }),
+      [`${PROJECTS}/C--repo/a1.jsonl`]: `${fiveMinuteWrite}\n`,
+    })
+    on('fs.stat', () => ({ value: { kind: 'file', size: 200, mtimeMs: 0, isLink: false } }))
+    engine(on)
+    const reported = reporting(on)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await $.classic.SessionStart({ source: 'startup', session_id: 'a1' })
+    reported.ttl = '1h'
+    await $.turn.start({ text: 'los', turnId: 'a1' })
+    await request($, 0)
+    expect(await ui.find({ type: 'Text', text: /^Cache noch 60 min/ })).toBeDefined()
+    expect(JSON.parse(files[STATE] ?? '{}').ttlMinutes).toBe(60)
+    await $.classic.Stop({
+      stop_hook_active: false,
+      session_id: 'a1',
+      transcript_path: 'C:\\Users\\test\\.claude\\projects\\C--repo\\a1.jsonl',
+      background_tasks: [],
+    })
+    expect(await ui.find({ type: 'Text', text: /^Cache noch 60 min/ })).toBeDefined()
+    // Still the same an hour on: confirmed anew for other sessions, not with every request.
+    await request($, 1)
+    expect(JSON.parse(files[STATE] ?? '{}').ttlConfirmedAt).toBe(100 * HOUR)
+    await clock.set(101 * HOUR)
+    await request($, 2)
+    expect(JSON.parse(files[STATE] ?? '{}').ttlConfirmedAt).toBe(101 * HOUR)
+    // The lifetime changes within the session: the next request shows it.
+    reported.ttl = '5m'
+    await request($, 3)
+    expect(await ui.find({ type: 'Text', text: /^Cache noch 5 min/ })).toBeDefined()
+    expect(JSON.parse(files[STATE] ?? '{}').ttlMinutes).toBe(5)
+    await ui.unmount()
+  })
+
+  test('after /reload-plugins a session reads it at once, before any request', DE, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: 100 * HOUR })
+    const files = disk(on, { [STATE]: JSON.stringify({ ttlMinutes: 5, ttlConfirmedAt: 99 * HOUR }) })
+    engine(on)
+    reporting(on, '1h')
+    on('session.start', (_, e) => ({ cwd: e.cwd }))
+    await $.session.start({ cwd: 'C:/repo', isInteractive: false } as never)
+    await clock.advance(1)
+    expect(JSON.parse(files[STATE] ?? '{}').ttlMinutes).toBe(60)
+  })
 })
 
 describe('keep-warm', () => {
@@ -3260,5 +3336,187 @@ describe('the version in the band', () => {
     await $.session.attach({ surface: 'desktop', clientId: 'desktop:default' })
     expect(await ui.find({ type: 'Text', text: VERSION })).toBeDefined()
     await ui.unmount()
+  })
+})
+
+// The desktop app starts a session ahead of the first prompt and draws its band on the "New" screen (1.2.2).
+describe('the "New" screen of the desktop app', () => {
+  const start = async ($: Engine, on: On, messages: () => unknown[], isInteractive = false) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: 1_000_000 })
+    mock.session(on)
+    on('session.start', (_, e) => ({ cwd: e.cwd }))
+    on('session.messages', () => ({ value: messages() }) as never)
+    await $.session.start({ cwd: 'C:/Users/test/repo', surface: null, isInteractive })
+    // What the start left running unawaited settles.
+    await clock.advance(1)
+    return clock
+  }
+  const ROW = { role: 'user', text: 'Hallo', toolUses: [] }
+
+  test('shows no band until the first prompt, which brings it with its version', DE, async ($, on) => {
+    disk(on)
+    const prompts = engine(on)
+    await start($, on, () => [])
+    await $.classic.SessionStart({ source: 'startup', session_id: 'n1' })
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    expect(await ui.find({ key: 'pause' })).toBeUndefined()
+    expect(await ui.find({ key: 'keep-warm' })).toBeUndefined()
+    // A reload of the mod there changes nothing.
+    await $.session.start({ cwd: 'C:/Users/test/repo' } as never)
+    expect(await ui.find({ key: 'pause' })).toBeUndefined()
+    await $.prompt.submit(typed('Hallo'))
+    expect(prompts.at(-1)?.text).toBe('Hallo')
+    expect(await ui.find({ key: 'pause' })).toBeDefined()
+    expect(await ui.find({ key: 'keep-warm' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^v\d+\.\d+\.\d+$/ })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('a conversation not readable at first is looked at again', DE, async ($, on) => {
+    disk(on)
+    engine(on)
+    let failures = 1
+    await start($, on, () => {
+      if (failures-- > 0) throw new Error('not bound yet')
+      return []
+    })
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    expect(await ui.find({ key: 'pause' })).toBeUndefined()
+    // Not readable while it draws: what is known stands.
+    failures = Number.POSITIVE_INFINITY
+    const again = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    expect(await again.find({ key: 'pause' })).toBeUndefined()
+    await again.unmount()
+    await ui.unmount()
+  })
+
+  test('a conversation never readable shows the band', DE, async ($, on) => {
+    disk(on)
+    engine(on)
+    await start($, on, () => { throw new Error('no') })
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    expect(await ui.find({ key: 'pause' })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('a turn without a prompt of the person\'s brings the band too', DE, async ($, on) => {
+    disk(on)
+    engine(on)
+    await start($, on, () => [])
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    expect(await ui.find({ key: 'pause' })).toBeUndefined()
+    await $.turn.start({ turnId: 't1' } as never)
+    expect(await ui.find({ key: 'pause' })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('a terminal shows the band from the start', DE, async ($, on) => {
+    disk(on)
+    engine(on)
+    await start($, on, () => [])
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    expect(await ui.find({ key: 'pause' })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('a conversation under way shows it at once, also where its messages come after the start', DE, async ($, on) => {
+    disk(on)
+    engine(on)
+    let rows: unknown[] = []
+    await start($, on, () => rows)
+    rows = [ROW]
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    expect(await ui.find({ key: 'pause' })).toBeDefined()
+    await ui.unmount()
+  })
+
+  for (const source of ['resume', 'clear'] as const) {
+    test(`a session after ${source} shows it, empty as it is`, DE, async ($, on) => {
+      disk(on)
+      engine(on)
+      await start($, on, () => [])
+      await $.classic.SessionStart({ source, session_id: 'n2' })
+      const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+      expect(await ui.find({ key: 'pause' })).toBeDefined()
+      await ui.unmount()
+    })
+  }
+
+  test('a pause restored at the start keeps its resume button', DE, async ($, on) => {
+    disk(on, { [STATE]: JSON.stringify({ pausedSessions: { n3: 900_000 } }) })
+    engine(on)
+    await start($, on, () => [])
+    await $.classic.SessionStart({ source: 'startup', session_id: 'n3' })
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    expect(await ui.find({ key: 'resume' })).toBeDefined()
+    await ui.unmount()
+  })
+
+  // Ahead of its first prompt a session is none for the others either (1.2.2).
+  const REQUEST = 'C:/Users/test/.claude/pulse-and-pause/request.json'
+  const seen = (files: Record<string, string>, id: string) =>
+    (JSON.parse(files[STATE] ?? '{}') as { liveSessions?: Record<string, unknown> }).liveSessions?.[id]
+  const decided = (kind: 'pause' | 'shutdown', at: number) =>
+    JSON.stringify({ id: 'b2-1', kind, by: 'b2', byFolder: 'repo-b', at, state: 'decided', decidedAt: at, decisions: {}, countdownUntil: null })
+
+  test('it gives no sign of life until the first prompt, then at once', DE, async ($, on) => {
+    const files = disk(on)
+    engine(on)
+    const clock = await start($, on, () => [])
+    await $.classic.SessionStart({ source: 'startup', session_id: 'n4' })
+    await clock.advance(45_000)
+    expect(seen(files, 'n4')).toBeUndefined()
+    await $.prompt.submit(typed('Hallo'))
+    // Written without holding the prompt up, and long before the next 15-second look.
+    await clock.advance(1)
+    expect(seen(files, 'n4')).toMatchObject({ phase: 'running' })
+  })
+
+  test('in a terminal it gives one from the start', DE, async ($, on) => {
+    const files = disk(on)
+    engine(on)
+    const clock = await start($, on, () => [], true)
+    await $.classic.SessionStart({ source: 'startup', session_id: 'n5' })
+    await clock.advance(15_000)
+    expect(seen(files, 'n5')).toMatchObject({ phase: 'running' })
+  })
+
+  for (const kind of ['pause', 'shutdown'] as const) {
+    test(`a ${kind} for all sessions leaves the "New" screen alone; the session begun after it ${kind === 'pause' ? 'is not paused' : 'goes along'}`, DE, async ($, on) => {
+      const files = disk(on)
+      engine(on)
+      const clock = await start($, on, () => [])
+      await $.classic.SessionStart({ source: 'startup', session_id: 'n6' })
+      const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+      files[REQUEST] = decided(kind, 1_010_000)
+      await clock.advance(45_000)
+      expect(await ui.find({ key: 'resume' })).toBeUndefined()
+      expect(await ui.find({ key: 'pause' })).toBeUndefined()
+      expect(seen(files, 'n6')).toBeUndefined()
+      await $.prompt.submit(typed('Hallo'))
+      await clock.advance(15_000)
+      expect(await ui.find({ key: kind === 'pause' ? 'pause' : 'resume' })).toBeDefined()
+      // A pause for all asked for from now on counts for it.
+      if (kind === 'pause') {
+        files[REQUEST] = decided(kind, clock.now()).replace('b2-1', 'b2-2')
+        await clock.advance(15_000)
+        expect(await ui.find({ key: 'resume' })).toBeDefined()
+      }
+      await ui.unmount()
+    })
+  }
+
+  test('taking over a planned shutdown it gives a sign of life, so no other such session takes the claim', DE, async ($, on) => {
+    const plan = { id: 'p1', at: 1_030_000, mode: 'shutdown', by: 'gone', byFolder: 'repo-b', createdAt: 900_000 }
+    const files = disk(on, { [STATE]: JSON.stringify({ shutdownPlan: plan }) })
+    engine(on)
+    const clock = await start($, on, () => [])
+    await $.classic.SessionStart({ source: 'startup', session_id: 'n7' })
+    await clock.advance(28_000)
+    expect(seen(files, 'n7')).toBeUndefined()
+    await clock.advance(4_000)
+    expect((JSON.parse(files[STATE] ?? '{}') as { shutdownPlan?: { firedBy?: string } }).shutdownPlan?.firedBy).toBe('n7')
+    expect(seen(files, 'n7')).toBeDefined()
   })
 })

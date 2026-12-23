@@ -468,6 +468,20 @@ describe('the session readings', () => {
     expect(ttlFromTranscript(`${oneHour}\n${fiveMinutes}\n`)).toBe(5)
     expect(ttlFromTranscript('{"type":"user"}')).toBeNull()
     expect(lastResponseFromTranscript(`${oneHour}\n${readOnly}\n{"type":"user"}`)).toBe(Date.parse('2026-10-12T08:05:00.000Z'))
+    // A line cut short is passed over.
+    expect(ttlFromTranscript(`${oneHour}\n${fiveMinutes.slice(0, -4)}`)).toBe(60)
+  })
+
+  // Measured 2026-12-23: a response with a call of the advisor, in a session with an hour.
+  test('the five-minute write after a call of the advisor does not count, whether or not the response wrote more', async () => {
+    const split = (five: number, hour: number) => ({ ephemeral_5m_input_tokens: five, ephemeral_1h_input_tokens: hour })
+    const response = (own: object, ...iterations: object[]) =>
+      JSON.stringify({ type: 'assistant', message: { usage: { cache_creation: own, iterations: iterations.map(cache_creation => ({ cache_creation })) } } })
+    const before = response(split(0, 900), split(0, 900))
+    expect(ttlFromTranscript(`${before}\n${response(split(0, 337), split(0, 337), split(0, 0), split(1703, 0))}\n`)).toBe(60)
+    expect(ttlFromTranscript(`${before}\n${response(split(0, 0), split(0, 0), split(0, 0), split(1703, 0))}\n`)).toBe(60)
+    // A session that does run on five minutes.
+    expect(ttlFromTranscript(`${response(split(592, 0), split(592, 0), split(0, 0), split(1034, 0))}\n`)).toBe(5)
   })
 })
 

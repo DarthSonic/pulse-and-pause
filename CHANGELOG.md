@@ -2,6 +2,23 @@
 
 Versions from 0.9.0 on carry a git tag `v<version>`; earlier versions have none.
 
+## 1.2.2 — unreleased
+
+- **No band on the desktop app's “New” screen:** the app starts a session ahead of the first prompt, and the band drew
+  there already, though the person was in no session yet. In the desktop app it now appears with the first prompt.
+  Sessions that are resumed, cleared or paused show it at once, as before, and so does a terminal.
+- **Nor in the sessions overview:** such a session stood there too, idle and named after a folder of the app's
+  (`spare-1veOjE`). It now writes its sign of life from the first prompt on. Until then it takes up no pause of another
+  session's either, and one begun after a pause for all sessions starts unpaused, however long the app had it ready. A
+  planned shutdown still fires where nothing but such a session is left.
+- **The cache lifetime no longer drops to 5 minutes after a call of the advisor:** the band showed `Cache 5 min left`
+  in sessions whose cache lives an hour. After such a call the API writes the rest of that response for five minutes,
+  and the mod took that last write for the session's lifetime, for good, and passed it on to other sessions as the
+  lifetime last seen. Keep-warm went by it too: a refresh every 4 minutes instead of every 55, and an end after 45
+  minutes instead of 8 hours. The lifetime is now the one Claude Code itself names, read at the start and with each
+  request of the main conversation, so a change within a session shows as well. The transcript stands in where Claude
+  Code names none, without those writes.
+
 ## 1.2.1 — 2026-12-21
 
 - **The context follows each request:** the band read the context only when Claude Code measured it, at the end of a

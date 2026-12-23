@@ -5,7 +5,7 @@
  */
 export type Ttl = {
   minutes: 5 | 60
-  source: 'transcript' | 'model-switch' | 'session-start' | 'confirmed' | 'remembered'
+  source: 'session' | 'transcript' | 'model-switch' | 'session-start' | 'confirmed' | 'remembered'
 }
 
 /** The live context window as the status line reads it. */
@@ -178,6 +178,8 @@ declare module 'claude-code' {
        * Code's count after the compaction, as its own measure still names the last response before it. */
       isContextFromCompaction: boolean
       threshold: Threshold | null
+      /** Whether the conversation has begun (1.2.2): false on the desktop app's "New" screen, null before the look. */
+      hasBegun: boolean | null
       now: number
       transcriptPath: string | null
       compactPhase: CompactPhase

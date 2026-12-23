@@ -157,7 +157,7 @@ import {
 } from './shutdown'
 
 // Written at every load: which code a session runs, read off the state file on disk.
-const CODE_VERSION = '1.2.1'
+const CODE_VERSION = '1.2.2'
 
 const lastResponseAt = atom({ plugin: 'pulse-and-pause', key: 'lastResponseAt' } as const, null)
 const ttl = atom({ plugin: 'pulse-and-pause', key: 'ttl' } as const, null)
@@ -170,6 +170,10 @@ const compactWindow = atom({ plugin: 'pulse-and-pause', key: 'compactWindow' } a
 // count after the compaction, as its own measure still names the last response before it (live 2026-12-21: 92 %
 // stood for minutes where 40 % was true). In the session's state, so a reload of the mod in between keeps it.
 const isContextFromCompaction = atom({ plugin: 'pulse-and-pause', key: 'isContextFromCompaction' } as const, false)
+// Whether the conversation has begun (1.2.2). The desktop app starts a session ahead of the first prompt and draws its
+// band on the "New" screen already, where no session is yet for the person (2026-12-23): false hides the band there.
+// Null, before session.start has looked, shows it, so nothing is hidden on a guess.
+const hasBegun = atom({ plugin: 'pulse-and-pause', key: 'hasBegun' } as const, null)
 const now = atom({ plugin: 'pulse-and-pause', key: 'now' } as const, 0)
 const transcriptPath = atom({ plugin: 'pulse-and-pause', key: 'transcriptPath' } as const, null)
 // The Compact button's state (0.12.7): a press does something only in 'idle'.
@@ -298,6 +302,51 @@ async function showVersion($: EngineInterface): Promise<void> {
   await update($, versionShownUntil, () => at + VERSION_SHOWN_MS)
   await update($, now, () => at)
   $.clock.after(VERSION_SHOWN_MS + 500, () => void tick($).catch(() => undefined))
+}
+
+// Whether the conversation holds a message; null where it cannot be read (yet), which says nothing either way.
+async function hasMessages($: EngineInterface): Promise<boolean | null> {
+  try {
+    const latest = await $.session.messages({ last: 1 })
+    return 'deny' in latest ? null : latest.length > 0
+  } catch {
+    return null
+  }
+}
+
+// Looks only where nothing is known yet: a prompt that comes meanwhile stands, and so does a reload.
+async function lookWhetherBegun($: EngineInterface): Promise<void> {
+  if ((await read($, hasBegun)) !== null) return
+  const isUnderWay = await hasMessages($)
+  if (isUnderWay !== null) await update($, hasBegun, known => known ?? isUnderWay)
+}
+
+// Whether, as far as is noted, the desktop app started this session ahead of its first prompt (1.2.2): a session for
+// Claude Code, none for the person yet. A pause or a response says otherwise, whatever the start saw.
+async function isNotedAhead($: EngineInterface): Promise<boolean> {
+  return (
+    !isAtTerminal &&
+    (await read($, hasBegun)) === false &&
+    (await read($, pausePhase)) === 'running' &&
+    (await read($, lastResponseAt)) === null
+  )
+}
+
+// The same, with a look at the conversation: it may have been empty only as the session started.
+async function isAheadOfPrompt($: EngineInterface): Promise<boolean> {
+  return (await isNotedAhead($)) && (await hasMessages($)) !== true
+}
+
+// The first prompt, a turn or a resumed conversation: from here on the band shows, naming its version as it appears,
+// and the other sessions see this one (1.2.2).
+async function markBegun($: EngineInterface): Promise<void> {
+  if ((await read($, hasBegun)) === true) return
+  const wasAhead = await isNotedAhead($)
+  await update($, hasBegun, () => true)
+  if (!wasAhead) return
+  begunAt = await $.clock.now()
+  await showVersion($)
+  void writeHeartbeat($).catch(() => undefined)
 }
 
 async function tick($: EngineInterface): Promise<void> {
@@ -759,7 +808,9 @@ async function currentLang($: EngineInterface): Promise<Lang> {
 }
 
 async function refreshContext($: EngineInterface): Promise<void> {
-  const { context: c, rateLimits } = await $.session.usage()
+  const { context: c, rateLimits, promptCache } = await $.session.usage()
+  // Should its write fail, the context and what follows at the start still come.
+  await noteReportedTtl($, promptCache).catch(() => undefined)
   // A reload between a compaction and the first response after it (1.2.1): Claude Code's count is still the one from
   // before, and the mod's stands.
   if (!(await read($, isContextFromCompaction))) {
@@ -920,6 +971,23 @@ async function settleTtl($: EngineInterface, found: Ttl): Promise<void> {
   await writePersisted($, p => ({ ...p, ttlMinutes: found.minutes, ttlConfirmedAt: at }))
 }
 
+// The lifetime Claude Code itself names for the main conversation's cache (1.2.2), over every other source: it stands
+// after a call of the advisor too, whose last write is for five minutes in a session with an hour. Absent before the
+// first response. Kept on disk where it changes, and once an hour, so it stays confirmed for other sessions.
+const TTL_SAVE_MS = 3_600_000
+let ttlSavedAt: number | null = null
+
+async function noteReportedTtl($: EngineInterface, cache: { ttl: '5m' | '1h' } | undefined): Promise<void> {
+  if (cache?.ttl !== '5m' && cache?.ttl !== '1h') return
+  const minutes = cache.ttl === '5m' ? 5 : 60
+  const known = await read($, ttl)
+  const at = await $.clock.now()
+  const isSaved = ttlSavedAt !== null && at - ttlSavedAt < TTL_SAVE_MS
+  if (known?.source === 'session' && known.minutes === minutes && isSaved) return
+  ttlSavedAt = at
+  await settleTtl($, { minutes, source: 'session' })
+}
+
 // The lifetime last seen, for a session that knows none yet (a new one, or one Claude Code started over after
 // /compact or /clear): confirmed when read within the last day, else shown with „?“.
 async function applyRememberedTtl($: EngineInterface): Promise<void> {
@@ -934,10 +1002,19 @@ async function applyRememberedTtl($: EngineInterface): Promise<void> {
   await update($, ttl, () => guess)
 }
 
+async function readReportedTtl($: EngineInterface): Promise<void> {
+  try {
+    await noteReportedTtl($, (await $.session.usage()).promptCache)
+  } catch {
+    // Not readable now: the lifetime known stands until the next request.
+  }
+}
+
 // A lifetime taken from an earlier session, which a reading in this one replaces.
 const isCarriedOver = (life: Ttl | null): boolean => life === null || life.source === 'remembered' || life.source === 'confirmed'
 
-// Reads the lifetime the session's cache writes actually use, and the last response's time when none is known yet.
+// Reads the lifetime the session's cache writes actually use, where Claude Code names none, and the last response's
+// time when none is known yet.
 async function detectFromTranscript($: EngineInterface): Promise<void> {
   const known = await read($, ttl)
   const hasResponse = (await read($, lastResponseAt)) !== null
@@ -1222,6 +1299,11 @@ let lastCountedAt = 0
 let handledRequestId: string | null = null
 // When this module first saw its session start: a request decided before is no concern of it.
 let moduleStartedAt: number | null = null
+// When a session the desktop app had started ahead got its first prompt (1.2.2): a pause for all sessions decided
+// before is no concern of it, however long the app had it ready.
+let begunAt: number | null = null
+// A person sits at this process's own prompt (a terminal): its session is one from the start, prompt or not (1.2.2).
+let isAtTerminal = false
 let isRefreshing = false
 // The window keep-warm last said it stops for, until it starts over: said once, not after every input.
 let usageStopSaid: string | null = null
@@ -1958,6 +2040,8 @@ async function firePlan(
           ? { ...p, shutdownPlan: { ...p.shutdownPlan, firedBy: self } }
           : p,
       )
+      // Alive for the others, or two sessions ahead of their first prompt would take the claim from each other.
+      await writeHeartbeat($, true)
       return
     }
     if (claimer !== self) return
@@ -2192,10 +2276,13 @@ async function currentFolder($: EngineInterface): Promise<string | null> {
 }
 
 // Every session writes its sign of life into the state file, every HEARTBEAT_MS and at each change of its pause:
-// what the others read to ask the person about it, and to know whether it has paused. Its own entry alone.
-async function writeHeartbeat($: EngineInterface): Promise<void> {
+// what the others read to ask the person about it, and to know whether it has paused. Its own entry alone. One the
+// desktop app started ahead of its first prompt writes none (1.2.2: the overview listed it as "spare-…"), unless it
+// takes over a planned shutdown (`isClaiming`).
+async function writeHeartbeat($: EngineInterface, isClaiming = false): Promise<void> {
   const self = await currentSessionId($)
   if (self === null) return
+  if (!isClaiming && (await isAheadOfPrompt($))) return
   const at = await $.clock.now()
   const entry: LiveSession = {
     seenAt: at,
@@ -2470,6 +2557,8 @@ async function followRequest($: EngineInterface): Promise<void> {
     }
     await update($, requestRole, () => null)
   }
+  // Ahead of its first prompt there is nothing to pause, and "Resume" would stand on the "New" screen (1.2.2).
+  if (await isAheadOfPrompt($)) return
   const request = await readRequest($)
   if (request === null) return
   if (request.by === self) {
@@ -2493,7 +2582,9 @@ async function followRequest($: EngineInterface): Promise<void> {
     }
     return
   }
-  if (!asksToPause(request, self, at, moduleStartedAt ?? at)) return
+  // A shutdown still under way takes a session begun meanwhile along; a pause decided before it began does not.
+  const startedAt = request.kind === 'pause' ? begunAt ?? moduleStartedAt : moduleStartedAt
+  if (!asksToPause(request, self, at, startedAt ?? at)) return
   handledRequestId = request.id
   await update($, sessionRequest, () => request)
   await update($, requestRole, () => 'foreign')
@@ -2733,6 +2824,8 @@ async function pauseOnStop(
 async function noteSessionStart($: EngineInterface, askAbove: number, startInput: { source?: string; transcript_path: string; session_title?: string; session_id: string; seconds_since_last_response?: number; prompt_cache_likely_expired?: boolean }): Promise<void> {
   // After /clear Compact has nothing to do until a turn ran (0.12.7).
   if (startInput.source === 'clear') await update($, compactPhase, () => 'fresh')
+  // Resumed, cleared or compacted: the person is in a session. A 'startup' may be the desktop app's, ahead of one.
+  if (startInput.source !== undefined && startInput.source !== 'startup') await markBegun($)
   await update($, transcriptPath, () => startInput.transcript_path)
   await noteSessionTitle($, startInput.session_title)
   // A resumed session carries its id here even where `$.session.id()` was not bound yet at session.start; after
@@ -2800,9 +2893,12 @@ export const register: Register = (on, options) => {
   lastCountedAt = 0
   handledRequestId = null
   moduleStartedAt = null
+  begunAt = null
+  isAtTerminal = false
   isRefreshing = false
   usageStopSaid = null
   retryAt = 0
+  ttlSavedAt = null
   appUsage = null
   appUsageAt = null
   engineUsage = []
@@ -2815,6 +2911,8 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
 
+    isAtTerminal = e.isInteractive === true
+    await lookWhetherBegun($)
     const lang = await detectLang($, options.language)
     await update($, language, () => lang)
     await applyRememberedTtl($)
@@ -2836,6 +2934,8 @@ export const register: Register = (on, options) => {
     // The rest right after, unawaited (measured 2026-11-24: about 0.9 s per session that the start waited for): the
     // state file's version with its second look, the transcript, the tools. The band fills in as each lands.
     void (async () => {
+      // Again, should the conversation not have been readable above, as the session's id may not be there either.
+      await lookWhetherBegun($)
       await registerPauseTool($, askAbove)
       await registerSessionsTool($)
       await registerScheduleTool($)
@@ -2847,6 +2947,7 @@ export const register: Register = (on, options) => {
       await refreshAppUsage($)
       await refreshThreshold($)
       await tick($)
+      await lookWhetherBegun($)
       await detectFromTranscript($)
     })().catch(() => undefined)
     return started
@@ -2889,6 +2990,8 @@ export const register: Register = (on, options) => {
       const rate = hitRate(result.usage)
       try {
         await update($, mainModel, () => e.model)
+        // Before the balances, which count with it.
+        await readReportedTtl($)
         if (sentAt !== null) await drawBalance($, result.usage)
         if (sentAt !== null) await drawMissedSaving($, result.usage, sentAt)
       } catch {
@@ -2981,6 +3084,7 @@ export const register: Register = (on, options) => {
   // Since Claude Code 2.1.299 turn.start also comes for subagents' turns (with `agentId`): only the main loop's counts.
   on('turn.start', async ($, e, next) => {
     if ((e as { agentId?: string }).agentId === undefined) {
+      await markBegun($).catch(() => undefined)
       await update($, turnRunning, () => true)
       const at = await $.clock.now()
       await update($, workingSince, prev => prev ?? at)
@@ -3229,6 +3333,11 @@ export const register: Register = (on, options) => {
 
   // Typed „pausieren“ pauses, „weitermachen“ resumes; while pausing or paused every other prompt carries a note.
   on('prompt.submit', async ($, e, next) => {
+    try {
+      await markBegun($)
+    } catch {
+      // The turn's start marks it too.
+    }
     // A background run's notice that it ended (local test): the task row says so at once. Only reads. Whatever origin it
     // comes with (live, 2026-11-25: one that woke an idle session in the desktop app was missed; its host hands such a
     // notice on as its own turn): what counts is the notice in its text, which nobody types.
@@ -3358,6 +3467,8 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
+    // The desktop app's "New" screen (1.2.2): the person is in no session yet.
+    if (e.surface === 'desktop' && (await isAheadOfPrompt($))) return next(e)
     const elements = $.ui.resolve(e)
     const { Box, Text, Button } = elements
     // Collapsed (2.1.330): nothing of the tree is on screen, so a small one; the status line says what matters.

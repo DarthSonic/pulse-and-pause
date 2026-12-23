@@ -52,6 +52,9 @@ und die zeigt **Weiter**.
 
 ## Was die Leiste zeigt
 
+In der Desktop-App erscheint die Leiste mit der ersten Nachricht einer Sitzung, noch nicht auf dem Bildschirm „Neu“
+(1.2.2); im Terminal ist sie von Anfang an da.
+
 ![Die Leiste in Windows Terminal, englisch: ein voller grüner Kreis mit Cache noch 59 Minuten und Treffer 99 %, Keep-warm gesetzt, ein grüner Viertelkreis mit Kontext 22 % einer Schwelle von 92 %, dann Compact, Sessions, Pause und Shutdown; in der zweiten Zeile die Limits, die Claude Code selbst meldet: 5h 13 %, neu um 19:00, mit Viertelkreis, Wk 51 %, neu Samstag 21:00, mit Halbkreis](docs/band-terminal.png)
 
 ![Die Leiste in der Claude-Desktop-App, englisch: oben die Knöpfe Compact (hervorgehoben, weil der Kontext dem Auto-Compact nahe ist), Sessions, Pause und Shutdown; darunter ein grüner, fast voller Ring mit Cache noch 57 Minuten und Treffer 100 %, „Keep cache warm“ gesetzt und ein roter Ring mit Kontext 78 % bei Auto-Compact ab 92 %; in der dritten Zeile die Limits, jedes mit grünem Ring: 5 h 9 %, neu um 19:00, Woche 51 %, Fable 23 %, beide neu Samstag 21:00](docs/band-desktop.png)
@@ -279,7 +282,8 @@ Die Leiste kennt die anderen Claude-Code-Sitzungen auf dem Rechner, in denen der
 Sekunden ein Lebenszeichen in die Zustandsdatei (ihren Ordner, ihre Pause, wie lange Claude dort schon arbeitet, ihre
 Hintergrund-Läufe nach Beschreibung, wo ein Lauf keine hat, nach der ersten Zeile seines Befehls (bis zu 60 Zeichen),
 bis Claude das nächste Mal anhält, danach nach seiner Art, und für die Übersicht ihren Kontext gegen die Schwelle, wann ihr Cache abläuft,
-Keep-warm und ihr Modell).
+Keep-warm und ihr Modell). Eine Sitzung, die die Desktop-App für ihren Bildschirm „Neu“ vorab startet, zählt ab ihrer
+ersten Nachricht (1.2.2).
 
 **Die Übersicht.** Der Knopf **Sitzungen** (⧉ in der Desktop-App) öffnet eine Seitenleiste mit jeder von ihnen, diese
 Sitzung zuerst: ihr Zustand (arbeitet seit 12 min, pausiert seit 3 min, untätig, wartet auf eine Freigabe),
@@ -442,14 +446,17 @@ zusammen.
 
 ## Woher die Werte kommen
 
-- **Cache-Laufzeit (5 min / 1 h):** aus dem Transkript der Sitzung, das jede Cache-Schreibung getrennt nach Laufzeit
-  meldet (`ephemeral_5m_input_tokens`, `ephemeral_1h_input_tokens`); die letzte, die etwas schrieb, entscheidet. Ein
-  Transkript über 3,5 MiB liest der Mod nicht (seit Claude Code 2.1.300 hält ein Transkript auch den System-Prompt und
-  die Tools jeder Anfrage fest, eine lange Sitzung kommt also früh dorthin). Bei einem Modellwechsel entscheidet dessen
-  Meldung, und der Start einer fortgesetzten Sitzung verrät sie, wenn die letzte Antwort 5 bis 60 Minuten her ist (ob
-  Claude Code den Cache als wahrscheinlich abgelaufen meldet). Bis zu einer eigenen Ablesung zeigt eine Sitzung die
-  zuletzt gesehene Laufzeit: ohne Zusatz, wenn eine Sitzung sie am letzten Tag gelesen hat (sie folgt der Einstellung
-  deines Kontos, nicht der Sitzung), sonst mit `?`.
+- **Cache-Laufzeit (5 min / 1 h):** `$.session.usage()` nennt sie (`promptCache.ttl`) ab der ersten Antwort der
+  Sitzung; gelesen beim Start und mit jeder Anfrage der Hauptunterhaltung (seit 1.2.2). Nennt Claude Code keine, gilt
+  das Transkript der Sitzung, das jede Cache-Schreibung getrennt nach Laufzeit meldet (`ephemeral_5m_input_tokens`,
+  `ephemeral_1h_input_tokens`): Die letzte Antwort, die etwas schrieb, entscheidet, ohne das, was sie nach einem Aufruf
+  des Advisors schrieb, denn das gilt in jeder Sitzung fünf Minuten. Ein Transkript über 3,5 MiB liest der Mod nicht
+  (seit Claude Code 2.1.300 hält ein Transkript auch den System-Prompt und die Tools jeder Anfrage fest, eine lange
+  Sitzung kommt also früh dorthin). Bei einem Modellwechsel entscheidet dessen Meldung, und der Start einer
+  fortgesetzten Sitzung verrät sie, wenn die letzte Antwort 5 bis 60 Minuten her ist (ob Claude Code den Cache als
+  wahrscheinlich abgelaufen meldet). Bis zu einer eigenen Ablesung zeigt eine Sitzung die zuletzt gesehene Laufzeit:
+  ohne Zusatz, wenn eine Sitzung sie am letzten Tag gelesen hat (sie folgt der Einstellung deines Kontos, nicht der
+  Sitzung), sonst mit `?`.
 - **Trefferquote und Zeitpunkt der letzten Antwort:** aus jeder Modellanfrage der Hauptunterhaltung; in einer
   fortgesetzten Sitzung bis zur ersten Anfrage aus der Meldung des Sitzungsstarts, wie lange die letzte Antwort her ist.
 - **Kontext und Schwelle:** `$.session.usage()`; die Schwelle aus der lokalen Schätzung (keine API-Anfrage).
@@ -588,16 +595,18 @@ im Hintergrund läuft, und die ID des Subagenten, die die Antwort nennt; den Zus
 Hintergrundlaufs, dass er endete, an ihrem Text), `classic.PostModelSwitch` (die
 Cache-Laufzeit, und ob das Modell wechselte), `classic.Notification` (eine Berechtigungsfrage wartet auf dich),
 `tool.call` sonst (wann ein Aufruf der Unterhaltung gelaufen ist, und wann eine Rückfrage an dich beantwortet ist),
-`turn.step` (Token-Zahlen, das genannte Modell, und wann eine Anfrage den Cache liest) und `session.measure` (Token-Zahlen, das Fenster, bei dem die Sitzung verdichtet, und die
+`turn.step` (Token-Zahlen, das genannte Modell, und wann eine Anfrage den Cache liest; nach jeder
+fragt der Mod `$.session.usage()` nach der Cache-Laufzeit, 1.2.2) und `session.measure` (Token-Zahlen, das Fenster, bei dem die Sitzung verdichtet, und die
 Nutzungsfenster eines Abos),
 `turn.complete`, `session.end`, `session.attach` (1.0.1: die Desktop-App oder ein Handy verbindet sich mit der Sitzung,
 etwa beim Wechsel zu ihr; die Leiste zeigt dann ihre Version, vom Ereignis wird nichts gelesen) und `session.compact` (ob die Hauptunterhaltung verdichtet wurde, von selbst oder nicht,
 und die Zahlen davor und danach, für die Statuszeile, die Zahl danach auch als Kontext bis zur ersten Antwort danach; nach einem Compact, den du gestartet hast, schreibt er die
 Zusammenfassung als Log-Zeilen, die das Modell nicht liest). Der Hook auf `turn.step` läuft bei jeder Anfrage eines Zuges, auch der eines Subagenten, und
 handelt nur bei denen der Hauptunterhaltung: Er merkt sich, wann die Anfrage hinausgeht, und liest dann die Token-Zahlen
-und das Modell der Antwort. Er ändert nichts an der Anfrage oder an Claudes Antwort, reicht die Antwort Stück für Stück
+und das Modell der Antwort und die Cache-Laufzeit. Er ändert nichts an der Anfrage oder an Claudes Antwort, reicht die Antwort Stück für Stück
 weiter, wie sie eintrifft, fügt keinen Tool-Aufruf hinzu und ändert keinen und trifft keine Berechtigungsentscheidung.
-Der Hook auf `ui.render` zeichnet die Leiste und die Sitzungsübersicht und stapelt die Leisten anderer Mods darunter; `ui.press`
+Der Hook auf `ui.render` zeichnet die Leiste (in der Desktop-App erst, wenn die Unterhaltung begonnen hat, 1.2.2: Dafür
+fragt der Mod `$.session.messages` nach der letzten Nachricht und sieht nur nach, ob es eine gibt) und die Sitzungsübersicht und stapelt die Leisten anderer Mods darunter; `ui.press`
 öffnet die Übersicht, wenn du **Sitzungen** drückst.
 
 ### Selbst nachsehen
